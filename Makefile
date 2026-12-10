@@ -538,7 +538,7 @@ update-leanfiles: $(LEANFILES_TO_UPDATE:%=%.update)
 # https://stackoverflow.com/questions/71744922/how-do-i-remove-duplicate-lines-using-sed-without-sorting
 %.lean.update:
 	@echo update $*.lean
-	@sed -i -e 's/^\(import .*_part_.*_spec\)$$/\1_/g' -e 's/^\(open .*_part_.*_spec\)_$$/\1/' -e "s/^import .*_spec$$/import $(ROOT_PATH).$(BASE)_spec/"  -e "s/^open .*_spec$$/open $(ROOT_PATH).$(BASE)_spec/" -e 's/^\(import .*_part_.*_spec\)_$$/\1/' -e 's/^\(open .*_part_.*_spec\)_$$/\1/' $*.lean
+	@sed -i -e 's/^\(import\|open\) \(.*_part_.*_spec\)$$/\1 \2_/g' -e "s/^\(import\|open\) .*_spec$$/\1 $(ROOT_PATH).$(BASE)_spec/" -e 's/^\(import\|open\) \(.*_part_.*_spec\)_$$/\1 \2/' $*.lean
 	@sed -i -e '$$!N;/^\(import .*\)\n\1$$/!P;D' $*.lean
 	@sed -i -e '$$!N;/^\(open .*\)\n\1$$/!P;D' $*.lean
 
@@ -553,7 +553,7 @@ $(ROOT_PATH)/$(BASE)_spec.lean:
 	@echo open $(ROOT_PATH).$(BASE)_terms >> $@
 	@echo namespace $(ROOT_PATH).$(BASE)_spec >> $@
 	@grep -e '^set_option ' $(ROOT_PATH)/$(BASE)_types.lean >> $@
-	@find $(ROOT_PATH) -maxdepth 1 -name '*_spec.lean' -a ! -wholename $@ -a ! -name '*_part_*_spec.lean' | xargs cat | sed -e '/^import /d' -e 's/^nonrec theorem /axiom /' -e 's/ := .*//' -e '/^open /d' -e '/^namespace /d' -e '/^set_option /d' -e 's/^$//' >> $@
+	@find $(ROOT_PATH) -maxdepth 1 -name '*_spec.lean' -a ! -wholename $@ -a ! -name '*_part_*_spec.lean' | xargs cat | sed -e '/^import /d' -e 's/^nonrec theorem /axiom /' -e 's/ := .*//' -e '/^open /d' -e '/^namespace /d' -e '/^set_option /d' -e '/^$$/d' >> $@
 
 .PHONY: rm-spec-leanfiles
 rm-spec-leanfiles:
