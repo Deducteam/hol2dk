@@ -192,7 +192,7 @@ do
     cp -f $HOL2DK_DIR/$f .
 done
 
-for f in Makefile BIG_FILES
+for f in Makefile BIG_FILES part.mk
 do
     echo ln -f -s $HOL2DK_DIR/$f
     ln -f -s $HOL2DK_DIR/$f
