@@ -1,8 +1,13 @@
-MAKEFLAGS += -r -j$(shell nproc)
+MAKEFLAGS += -r -j$(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1)
 
 .SUFFIXES:
 
-HOLLIGHT_FILE := $(shell if test -f HOLLIGHT_FILE; then cat HOLLIGHT_FILE; fi)
+.PHONY: default
+default: help
+
+#=============================================================================
+# get config values
+
 BASE := $(shell if test -f BASE; then cat BASE; fi)
 ROOT_PATH := $(shell if test -f ROOT_PATH; then cat ROOT_PATH; fi)
 MAPPING := $(shell if test -f MAPPING; then cat MAPPING; fi)
@@ -11,24 +16,63 @@ REQUIRING := $(shell if test -f REQUIRING; then cat REQUIRING; fi)
 LEANFILES := $(shell if test -f LEANFILES; then cat LEANFILES; fi)
 ROCQFILES := $(shell if test -f ROCQFILES; then cat ROCQFILES; fi)
 
+#=============================================================================
+# hol2dk command and parameters
+
 MAX_PROOF = 500_000
 MAX_ABBREV = 2_000_000
 
 HOL2DK := hol2dk --root-path $(ROOT_PATH)
 
-.PHONY: default
-default: help
+#=============================================================================
+# lambdapi export options
+
+EXPORT_OPTIONS := --encoding $(HOL2DK_DIR)/encoding.lp --mapping $(MAPPING) --renaming $(RENAMING) --requiring "$(REQUIRING)" --use-notations -w -v 0
+
+#=============================================================================
+# base files (types, constants and axioms)
+
+BASE_FILES := $(BASE)_types $(BASE)_terms $(BASE)_axioms
+
+#=============================================================================
+# big files
+
+BIG_FILES = $(shell for f in `cat BIG_FILES 2> /dev/null | sed -e '/^#/d'`; do if test -f $$f.sti; then echo $$f; fi; done)
+
+.PHONY: echo-big-files
+echo-big-files:
+	@echo $(BIG_FILES)
+
+.PHONY: find-big-files
+find-big-files:
+	@if test -f BIG_FILES; then cat BIG_FILES; fi > /tmp/big-files
+	@find . -maxdepth 1 -name '*.lp' -size +10M | sed -e 's/^.\///' -e 's/.lp$$//' -e 's/_term_abbrevs//' -e 's/_part_.*$$//' >> /tmp/big-files
+	@sort -u /tmp/big-files
+
+#=============================================================================
+# possible targets
 
 .PHONY: help
 help:
 	@echo "usage: make TARGET [VAR=VAL ...]"
-	@echo "base targets: split lp lpo clean-<target> clean-all"
-	@echo "rocq targets: v merge-spec-files rm-empty-deps vo"
+	@echo "base targets: split lp lpo"
+	@echo "rocq targets: v vo"
 	@echo "lean targets: lean olean"
+	@echo "cleaning targets: clean-<target> clean-all"
 	@echo "variables:"
 	@echo "  MAX_PROOF: hol2dk max proof size (default is $(MAX_PROOF))"
 	@echo "  MAX_ABBREV: hol2dk max abbrev size (default is $(MAX_ABBREV))"
-	@echo "  EXTRA_ROCQ_OPTIONS: additional options for rocq compile (empty by default)"
+	@echo "  EXTRA_ROCQ_OPTIONS: additional options for rocq compile"
+
+#=============================================================================
+# clean-all
+
+.PHONY: clean-all
+clean-all: clean-split clean-lp clean-opam
+
+#=============================================================================
+# split: generate the data files necessary to translate HOL-Light
+# proofs to lp. See README.md for more details.
 
 .PHONY: split
 split:
@@ -43,21 +87,29 @@ rm-sti:
 
 .PHONY: rm-nbp
 rm-nbp:
-	-find . -maxdepth 1 -name '*.nbp' -a ! -wholename $(BASE).nbp -delete
+	-find . -maxdepth 1 -name '*.nbp' -a ! -name $(BASE).nbp -delete
 
 .PHONY: rm-pos
 rm-pos:
-	-find . -maxdepth 1 -name '*.pos' -a ! -wholename $(BASE).pos -delete
+	-find . -maxdepth 1 -name '*.pos' -a ! -name $(BASE).pos -delete
 
 .PHONY: rm-use
 rm-use:
-	-find . -maxdepth 1 -name '*.use' -a ! -wholename $(BASE).use -delete
+	-find . -maxdepth 1 -name '*.use' -a ! -name $(BASE).use -delete
 
 .PHONY: rm-thp
 rm-thp:
 	-rm -f $(BASE).thp
 
-BASE_FILES := $(BASE)_types $(BASE)_terms $(BASE)_axioms
+#=============================================================================
+# lp: generate lp files
+
+.PHONY: lp
+lp: $(BASE_FILES:%=%.lp) $(BASE)_opam.lp $(BIG_FILES:%=%.max)
+	$(MAKE) SET_IDX_FILES=1 SET_STI_FILES=1 lp-proofs
+	$(MAKE) SET_MIN_FILES=1 lp-abbrevs
+	$(MAKE) $(BASE)_type_abbrevs.lp
+	$(MAKE) SET_SED_FILES=1 rename-abbrevs
 
 $(BASE_FILES:%=%.lp) &:
 	$(HOL2DK) sig $(BASE).lp
@@ -65,96 +117,13 @@ $(BASE_FILES:%=%.lp) &:
 $(BASE)_opam.lp:
 	$(HOL2DK) opam $(BASE).lp
 
-.PHONY: opam
-opam: $(BASE_FILES:%=%.v) $(BASE)_opam.v
-
-.PHONY: clean-opam
-clean-opam:
-	-rm -f $(BASE)_opam.*
-
-.PHONY: theory
-theory: $(BASE)_theory.v
+# FIXME: $(BASE)_theory clashes with theory_hol when $(BASE) = hol
 
 $(BASE)_theory.lp:
 	$(HOL2DK) theory $(BASE).lp
 
-.PHONY: clean-theory
-clean-theory:
-	-rm -f $(BASE)_theory.*
-
-.PHONY: single
-single: $(BASE).lp
-
-$(BASE).lp:
-	$(HOL2DK) $(BASE).lp
-
-ifeq ($(INCLUDE_VO_MK),1)
-SET_V_FILES=1
-endif
-
-ifeq ($(INCLUDE_LPO_MK),1)
-SET_LP_FILES=1
-endif
-
-ifeq ($(SET_LP_FILES),1)
-LP_FILES := $(shell find . -maxdepth 1 -name '*.lp' -a ! -wholename $(MAPPING) -a ! -wholename $(RENAMING))
-endif
-
-ifeq ($(SET_V_FILES),1)
-V_FILES := $(wildcard *.v)
-endif
-
-ifeq ($(SET_STI_FILES),1)
-STI_FILES := $(wildcard *.sti)
-endif
-
-ifeq ($(SET_MIN_FILES),1)
-MIN_FILES := $(wildcard *.min)
-endif
-
-ifeq ($(SET_IDX_FILES),1)
-IDX_FILES := $(wildcard *.idx)
-endif
-
-ifeq ($(SET_SED_FILES),1)
-SED_FILES := $(wildcard *.sed)
-endif
-
-BIG_FILES = $(shell for f in `cat BIG_FILES 2> /dev/null | sed -e '/^#/d'`; do if test -f $$f.sti; then echo $$f; fi; done)
-
-.PHONY: echo-big-files
-echo-big-files:
-	@echo $(BIG_FILES)
-
-.PHONY: find-big-files
-find-big-files:
-	@if test -f BIG_FILES; then cat BIG_FILES; fi > /tmp/big-files
-	@find . -maxdepth 1 -name '*.lp' -size +10M | sed -e 's/^.\///' -e 's/.lp$$//' -e 's/_term_abbrevs//' -e 's/_part_.*$$//' >> /tmp/big-files
-	@sort -u /tmp/big-files
-
-.PHONY: lp
-lp: $(BASE_FILES:%=%.lp) $(BASE)_opam.lp $(BIG_FILES:%=%.max)
-	$(MAKE) SET_STI_FILES=1 SET_IDX_FILES=1 lp-proofs
-	$(MAKE) SET_MIN_FILES=1 lp-abbrevs
-	$(MAKE) $(BASE)_type_abbrevs.lp
-	$(MAKE) SET_SED_FILES=1 rename-abbrevs
-
-$(BASE)_type_abbrevs.lp:
-	$(HOL2DK) type_abbrevs $(BASE)
-
-.PHONY: rename-abbrevs
-rename-abbrevs: $(SED_FILES:%.sed=%.lp.rename-abbrevs)
-
-%.lp.rename-abbrevs: %.lp
-	sed -i -f $*.sed $*.lp
-	touch $@
-
-.PHONY: rm-rename-abbrevs
-rm-rename-abbrevs:
-	-find . -maxdepth 1 -name '*.rename-abbrevs' -delete
-
-.PHONY: lp-proofs
-lp-proofs: $(STI_FILES:%.sti=%.lp) $(IDX_FILES:%.idx=%.lp)
+#=============================================================================
+# max files (for big files only)
 
 %.max: %.siz
 	$(HOL2DK) --max-proof-size $(MAX_PROOF) thmsplit $(BASE) $*.lp
@@ -164,11 +133,34 @@ lp-proofs: $(STI_FILES:%.sti=%.lp) $(IDX_FILES:%.idx=%.lp)
 
 .PRECIOUS: $(BIG_FILES:%=%.siz)
 
+#=============================================================================
+# lp-proofs: generate lp proof files for big and small files
+
+ifeq ($(SET_IDX_FILES),1)
+IDX_FILES := $(wildcard *.idx)
+endif
+
+ifeq ($(SET_STI_FILES),1)
+STI_FILES := $(wildcard *.sti)
+endif
+
+.PHONY: lp-proofs
+lp-proofs: $(IDX_FILES:%.idx=%.lp) $(STI_FILES:%.sti=%.lp)
+
+# big file parts
 %.lp: %.idx
 	$(HOL2DK) --max-abbrev-size $(MAX_ABBREV) thmpart $(BASE) $*.lp
 
+# small files
 %.lp: %.sti
 	$(HOL2DK) theorem $(BASE) $*.lp
+
+#=============================================================================
+# lp-abbrevs: generate term abbreviation part files of big files
+
+ifeq ($(SET_MIN_FILES),1)
+MIN_FILES := $(wildcard *.min)
+endif
 
 .PHONY: lp-abbrevs
 lp-abbrevs: $(MIN_FILES:%.min=%.lp)
@@ -176,15 +168,55 @@ lp-abbrevs: $(MIN_FILES:%.min=%.lp)
 %.lp: %.min
 	$(HOL2DK) abbrev $(BASE) $*.lp
 
+#=============================================================================
+# rename-abbrevs: apply f.sed to f.lp to replace a type hash
+
+$(BASE)_type_abbrevs.lp:
+	$(HOL2DK) type_abbrevs $(BASE)
+
+ifeq ($(SET_SED_FILES),1)
+SED_FILES := $(wildcard *.sed)
+endif
+
+.PHONY: rename-abbrevs
+rename-abbrevs: $(SED_FILES:%.sed=%.lp.rename-abbrevs)
+
+%.lp.rename-abbrevs: %.lp
+	sed -i -f $*.sed $*.lp
+	@touch $@
+
+.PHONY: rm-rename-abbrevs
+rm-rename-abbrevs:
+	-find . -maxdepth 1 -name '*.rename-abbrevs' -delete
+
+#=============================================================================
+# lptodo: indicate how many lp files remain to be generated
+
+.PHONY: lptodo
+lptodo: votodo
+	sed -e 's/\.v$$/.lp/' votodo > lptodo
+
+.PHONY: clean-lptodo
+clean-lptodo: lptodo
+	xargs -a lptodo rm -f
+
+#=============================================================================
+# lpsize: size taken by lp files
+
+.PHONY: lpsize
+lpsize:
+	find . -maxdepth 1 -name '*.lp' -print0 | du --files0-from=- --total -s -h | tail -1
+
+#=============================================================================
+# clean-lp
+
 .PHONY: clean-lp
 clean-lp: rm-lp rm-lpo-mk rm-mk rm-min rm-max rm-idx rm-brv rm-brp rm-typ rm-sed rm-lpo rm-siz rm-rename-abbrevs rm-tvs clean-lpo clean-v clean-lean
 	-rm -f lpo.mk
 
-EXCEPT := theory_hol.lp $(MAPPING) $(RENAMING)
-
 .PHONY: rm-lp
 rm-lp:
-	-find . -maxdepth 1 -name '*.lp' $(EXCEPT:%=-a ! -wholename %) -delete
+	-find . -maxdepth 1 -name '*.lp' -a ! -name theory_hol.lp -a ! -wholename ./$(MAPPING) -a ! -wholename ./$(RENAMING) -delete
 
 .PHONY: rm-lpo-mk
 rm-lpo-mk:
@@ -230,9 +262,14 @@ rm-siz:
 rm-tvs:
 	-find . -maxdepth 1 -name '*.tvs' -delete
 
+#=============================================================================
+# lpo
+
 ifeq ($(INCLUDE_LPO_MK),1)
 include lpo.mk
+endif
 
+ifeq ($(SET_LPO_MK_FILES),1)
 LPO_MK_FILES := theory_hol.lpo.mk $(wildcard *.lpo.mk)
 endif
 
@@ -242,10 +279,14 @@ lpo.mk: $(LPO_MK_FILES)
 theory_hol.lpo.mk: theory_hol.lp
 	echo 'theory_hol.lpo:' > $@
 
+ifeq ($(SET_LP_FILES),1)
+LP_FILES := $(shell find . -maxdepth 1 -name '*.lp' -a ! -wholename ./$(MAPPING) -a ! -wholename ./$(RENAMING))
+endif
+
 .PHONY: lpo
 lpo: $(LP_FILES:%.lp=%.lpo)
 ifneq ($(INCLUDE_LPO_MK),1)
-	$(MAKE) INCLUDE_LPO_MK=1 $@
+	$(MAKE) INCLUDE_LPO_MK=1 SET_LPO_MK_FILES=1 SET_LP_FILES=1 $@
 endif
 
 %.lpo: %.lp
@@ -258,17 +299,43 @@ clean-lpo: rm-lpo
 rm-lpo:
 	-find . -maxdepth 1 -name '*.lpo' -delete
 
-.PHONY: v
-v: $(LP_FILES:%.lp=%.v)
-ifneq ($(SET_LP_FILES),1)
-	$(MAKE) SET_LP_FILES=1 $@
-endif
+#=============================================================================
+# opam: generate rocq files for the opam library
 
-EXPORT_OPTIONS := --encoding $(HOL2DK_DIR)/encoding.lp --mapping $(MAPPING) --renaming $(RENAMING) --requiring "$(REQUIRING)" --use-notations
+.PHONY: opam
+opam: $(BASE_FILES:%=%.v) $(BASE)_opam.v
+
+.PHONY: clean-opam
+clean-opam:
+	-rm -f $(BASE)_opam.*
+
+#=============================================================================
+# theory: generate rocq and lean theory files
+
+# FIXME: $(BASE)_theory clashes with theory_hol when $(BASE) = hol
+
+.PHONY: theory
+theory: $(BASE)_theory.v
+
+.PHONY: clean-theory
+clean-theory:
+	-rm -f $(BASE)_theory.*
+
+#=============================================================================
+# v: generation of rocq files
+
+.PHONY: v
+v:
+	$(MAKE) SET_LP_FILES=1 v-files
+	$(MAKE) merge-spec-vfiles
+	$(MAKE) SET_V_FILES=1 rm-empty-vfiles
+
+.PHONY: v-files
+v-files: $(LP_FILES:%.lp=%.v)
 
 %.v: %.lp
-	@echo lambdapi export -o stt_coq $<
-	@lambdapi export -o stt_coq $(EXPORT_OPTIONS) $< > $@
+	@echo lambdapi export -o stt_rocq $<
+	@lambdapi export -o stt_rocq $(EXPORT_OPTIONS) $< > $@
 
 .PHONY: clean-v
 clean-v: rm-v clean-vo
@@ -276,27 +343,77 @@ clean-v: rm-v clean-vo
 
 .PHONY: rm-v
 rm-v:
-	-find . -maxdepth 1 -name '*.v' $(ROCQFILES:%=-a ! -wholename %) -delete
+	-find . -maxdepth 1 -name '*.v' $(ROCQFILES:%=-a ! -wholename ./%) -delete
 
-.PHONY: rm-empty-deps
-rm-empty-deps: $(V_FILES:%=%.rm)
-ifneq ($(SET_V_FILES),1)
-	$(MAKE) SET_V_FILES=1 $@
-else
+#=============================================================================
+# merge-spec-vfiles
+
+.PHONY: merge-spec-vfiles
+merge-spec-vfiles:
+	$(MAKE) SET_VFILES_TO_UPDATE=1 update-vfiles
+	$(MAKE) update-vo-mk
+	$(MAKE) $(BASE)_spec.v
+	$(MAKE) rm-spec-vfiles
+
+ifeq ($(SET_VFILES_TO_UPDATE),1)
+VFILES_TO_UPDATE := $(shell find . -maxdepth 1 -a -name '*.v' -a ! -name '*_spec.v' -a ! -name '*_term_abbrevs*.v' -a ! -name $(BASE)_types.v -a ! -name $(BASE)_terms.v -a ! -name $(BASE)_axioms.v -a ! -name $(BASE)_type_abbrevs.v $(VOFILES:%.vo=-a ! -name %.v))
+endif
+
+.PHONY: update-vfiles
+update-vfiles: $(VFILES_TO_UPDATE:%=%.update)
+
+# f.v.update replaces in f.v all "Require Import *_spec" (except
+# modules of the form "*_part_*_spec") by "Require Import
+# $(ROOT_PATH).$(BASE)_spec", and remove duplicated lines.
+# https://stackoverflow.com/questions/71744922/how-do-i-remove-duplicate-lines-using-sed-without-sorting
+%.v.update:
+	@echo update $*.v
+	@sed -i -e 's/^\(Require .*_part_.*_spec\)\.$$/\1_./g' -e "s/^Require .*_spec\.$$/Require Import $(ROOT_PATH).$(BASE)_spec./" -e 's/^\(Require .*_part_.*_spec\)_\.$$/\1./' $*.v
+	@sed -i -e '$$!N; /^\(Require .*\)\n\1$$/!P; D' $*.v
+
+# https://www.linuxquestions.org/questions/programming-9/how-to-check-duplicate-word-in-line-with-sed-935605/
+.PHONY: update-vo-mk
+update-vo-mk: vo.mk
+	@echo update vo.mk ...
+	@sed -e 's/\([^ ]*_part_[^ ]*_spec\).vo/\1_.vo/g' -e "s/ [^ ]*_spec.vo/ $(BASE)_spec.vo/g" -e 's/_spec_.vo/_spec.vo/g' -e ':a; s/\([^ \.]\+\.vo\) \1/\1/g;ta' vo.mk > new-vo.mk
+	@echo "$(BASE)_spec.vo: theory_hol.vo $(BASE)_types.vo $(BASE)_terms.vo" >> new-vo.mk
+	@touch -r vo.mk new-vo.mk
+	@cp -p new-vo.mk vo.mk
+	@rm -f new-vo.mk
+
+$(BASE)_spec.v:
+	@echo generate $@ ...
+	@echo Require Import $(REQUIRING). > $@
+	@echo Require Import $(ROOT_PATH).theory_hol. >> $@
+	@echo Require Import $(ROOT_PATH).$(BASE)_types. >> $@
+	@echo Require Import $(ROOT_PATH).$(BASE)_terms. >> $@
+	@find . -maxdepth 1 -name '*_spec.v' -a ! -name $@ -a ! -name '*_part_*_spec.v' | xargs cat | sed -e '/^Require /d' -e 's/^Lemma /Axiom /' -e '/^Proof\./d' >> $@
+
+.PHONY: rm-spec-vfiles
+rm-spec-vfiles:
+	find . -maxdepth 1 -name '*_spec.v' -a ! -name '*_part_*_spec.v' -a ! -name $(BASE)_spec.v -delete
+
+#=============================================================================
+# rm-empty-vfiles
+
+ifeq ($(SET_V_FILES),1)
+V_FILES := $(wildcard *.v)
+endif
+
+.PHONY: rm-empty-vfiles
+rm-empty-vfiles: $(V_FILES:%=%.rm)
 	@echo update vo.mk ...
 	@sed -e "s/ theory_hol.vo/ $(ROCQFILES:%=%o)/" -e "s/ $(BASE)_types.vo//" -e "s/ $(BASE)_axioms.vo//" vo.mk > new-vo.mk
 	@touch -r vo.mk new-vo.mk
 	@cp -p new-vo.mk vo.mk
 	@-rm -f new-vo.mk
-endif
 
 %.v.rm: %.v
 	@echo update $<
-	@if test ! -h $<; then sed -i -e "/^Require Import $(ROOT_PATH)\.theory_hol\.$$/d" -e "/^Require Import $(ROOT_PATH)\.$(BASE)_types\.$$/d" -e "/^Require Import $(ROOT_PATH)\.$(BASE)_axioms\.$$/d" $<; fi
+	@sed -i -e "/^Require Import $(ROOT_PATH)\.theory_hol\.$$/d" -e "/^Require Import $(ROOT_PATH)\.$(BASE)_types\.$$/d" -e "/^Require Import $(ROOT_PATH)\.$(BASE)_axioms\.$$/d" $<
 
-.PHONY: merge-spec-files
-merge-spec-files:
-	$(MAKE) -f $(HOL2DK_DIR)/spec.mk
+#=============================================================================
+# vo: check rocq files
 
 ifeq ($(INCLUDE_VO_MK),1)
 include vo.mk
@@ -308,7 +425,7 @@ vo.mk: lpo.mk
 	sed -e 's/\.lp/.v/g' -e "s/^theory_hol.vo:/theory_hol.vo: $(ROCQFILES:%=%o) /" lpo.mk > vo.mk
 else
 vo.mk:
-	$(MAKE) INCLUDE_LPO_MK=1 $@
+	$(MAKE) INCLUDE_LPO_MK=1 SET_LP_FILES=1 $@
 endif
 
 .PHONY: vo
@@ -318,13 +435,11 @@ ifeq ($(PROGRESS),1)
 	$(HOL2DK_DIR)/progress &
 endif
 ifneq ($(INCLUDE_VO_MK),1)
-	$(MAKE) INCLUDE_VO_MK=1 $@
-	touch .finished
+	$(MAKE) INCLUDE_VO_MK=1 SET_V_FILES=1 $@
+	@touch .finished
 endif
 
-BASE_ROCQ_OPTIONS := -q -no-glob -R . $(ROOT_PATH)
-EXTRA_ROCQ_OPTIONS ?=
-ROCQ_OPTIONS := $(BASE_ROCQ_OPTIONS) $(EXTRA_ROCQ_OPTIONS)
+ROCQ_OPTIONS := -R . $(ROOT_PATH) -q -no-glob $(EXTRA_ROCQ_OPTIONS)
 
 %.vo: %.v
 	@echo rocq compile $<
@@ -349,24 +464,8 @@ rm-aux:
 rm-cache:
 	-rm -f .lia.cache .nia.cache
 
-.PHONY: clean-all
-clean-all: clean-split clean-lp clean-opam
-
-.PHONY: all
-all:
-	$(MAKE) clean-all
-	$(MAKE) split
-	$(MAKE) lp
-	$(MAKE) lpo
-	$(MAKE) from-v
-
-.PHONY: from-v
-from-v:
-	$(MAKE) clean-v
-	$(MAKE) v
-	$(MAKE) merge-spec-files
-	$(MAKE) rm-empty-deps
-	/usr/bin/time -f "%E" $(MAKE) -k vo
+#=============================================================================
+# votodo: indicate how many rocq files remain to be checked
 
 .PHONY: votodo
 votodo:
@@ -375,21 +474,12 @@ votodo:
 	diff /tmp/vofiles /tmp/vfiles | sed -e '/^[^>]/d' -e 's/^> .\///' > votodo
 	@export v=`wc -l votodo | sed -e 's/ votodo//'`; export n=`find . -maxdepth 1 -name '*.v' | wc -l`; echo remains $$v/$$n=`expr $${v}00 / $$n`\% 
 
-.PHONY: lptodo
-lptodo: votodo
-	sed -e 's/\.v$$/.lp/' votodo > lptodo
-
-.PHONY: clean-lptodo
-clean-lptodo: lptodo
-	xargs -a lptodo rm -f
-
 .PHONY: clean-votodo
 clean-votodo: votodo
 	xargs -a votodo rm -f
 
-.PHONY: lpsize
-lpsize:
-	find . -maxdepth 1 -name '*.lp' -print0 | du --files0-from=- --total -s -h | tail -1
+#=============================================================================
+# lean: generate lean files
 
 .PHONY: tvs
 tvs:
@@ -398,11 +488,21 @@ tvs:
 .PHONY: lean
 lean: tvs
 	$(MAKE) SET_LP_FILES=1 lean-files
+	$(MAKE) merge-spec-leanfiles
+	$(MAKE) rm-empty-leanfiles
 
 .PHONY: lean-files
 lean-files: $(ROOT_PATH).lean $(LP_FILES:%.lp=$(ROOT_PATH)/%.lean)
 ifneq ($(SET_LP_FILES),1)
 	$(MAKE) SET_LP_FILES=1 $@
+endif
+
+$(ROOT_PATH).lean:
+ifneq ($(SET_STI_FILES),1)
+	$(MAKE) SET_STI_FILES=1 $@
+else
+	@echo generate $@ ...
+	@(for f in $(STI_FILES:%.sti=%); do echo "import $(ROOT_PATH).$$f"; done) > $@
 endif
 
 $(ROOT_PATH)/%.lean: %.lp
@@ -414,15 +514,53 @@ clean-lean: rm-lean
 
 .PHONY: rm-lean
 rm-lean:
-	if test -d $(ROOT_PATH); then find $(ROOT_PATH) -maxdepth 1 -name '*.lean' $(LEANFILES:%=-a ! -path $(ROOT_PATH)/%) -delete; fi
+	-rm -f $(ROOT_PATH).lean
+	if test -d $(ROOT_PATH); then find $(ROOT_PATH) -maxdepth 1 -name '*.lean' $(LEANFILES:%=-a ! -wholename $(ROOT_PATH)/%) -delete; fi
 
-$(ROOT_PATH).lean::
-ifneq ($(SET_STI_FILES),1)
-	$(MAKE) SET_STI_FILES=1 $@
-else
-	@-rm -f $@
-	@for f in $(STI_FILES:%.sti=%); do echo "import $(ROOT_PATH).$$f" >> $@; done
+#=============================================================================
+# merge-spec-leanfiles
+
+merge-spec-leanfiles:
+	$(MAKE) SET_LEANFILES_TO_UPDATE=1 update-leanfiles
+	$(MAKE) $(ROOT_PATH)/$(BASE)_spec.lean
+	$(MAKE) rm-spec-leanfiles
+
+ifeq ($(SET_LEANFILES_TO_UPDATE),1)
+LEANFILES_TO_UPDATE := $(shell find $(ROOT_PATH) -maxdepth 1 -a -name '*.lean' -a ! -name '*_spec.lean' -a ! -name '*_term_abbrevs*.lean' -a ! -name $(BASE)_types.lean -a ! -name $(BASE)_terms.lean -a ! -name $(BASE)_axioms.lean -a ! -name $(BASE)_type_abbrevs.lean)
 endif
+
+.PHONY: update-leanfiles
+update-leanfiles: $(LEANFILES_TO_UPDATE:%=%.update)
+
+# f.lean.update replaces in f.lean all "import *_spec" (except modules
+# of the form "*_part_*_spec") by "import $(ROOT_PATH).$(BASE)_spec",
+# and remove duplicated lines.
+# https://stackoverflow.com/questions/71744922/how-do-i-remove-duplicate-lines-using-sed-without-sorting
+%.lean.update:
+	@echo update $*.lean
+	@sed -i -e 's/^\(import .*_part_.*_spec\)$$/\1_/g' -e 's/^\(open .*_part_.*_spec\)_$$/\1/' -e "s/^import .*_spec$$/import $(ROOT_PATH).$(BASE)_spec/"  -e "s/^open .*_spec$$/open $(ROOT_PATH).$(BASE)_spec/" -e 's/^\(import .*_part_.*_spec\)_$$/\1/' -e 's/^\(open .*_part_.*_spec\)_$$/\1/' $*.lean
+	@sed -i -e '$$!N;/^\(import .*\)\n\1$$/!P;D' $*.lean
+	@sed -i -e '$$!N;/^\(open .*\)\n\1$$/!P;D' $*.lean
+
+$(ROOT_PATH)/$(BASE)_spec.lean:
+	@echo generate $@ ...
+	@echo import $(REQUIRING) > $@
+	@echo import $(ROOT_PATH).theory_hol >> $@
+	@echo import $(ROOT_PATH).$(BASE)_types >> $@
+	@echo import $(ROOT_PATH).$(BASE)_terms >> $@
+	@echo open $(ROOT_PATH).theory_hol >> $@
+	@echo open $(ROOT_PATH).$(BASE)_types >> $@
+	@echo open $(ROOT_PATH).$(BASE)_terms >> $@
+	@echo namespace $(ROOT_PATH).$(BASE)_spec >> $@
+	@grep -e '^set_option ' $(ROOT_PATH)/$(BASE)_types.lean >> $@
+	@find $(ROOT_PATH) -maxdepth 1 -name '*_spec.lean' -a ! -wholename $@ -a ! -name '*_part_*_spec.lean' | xargs cat | sed -e '/^import /d' -e 's/^nonrec theorem /axiom /' -e 's/ := .*//' -e '/^open /d' -e '/^namespace /d' -e '/^set_option /d' -e 's/^$//' >> $@
+
+.PHONY: rm-spec-leanfiles
+rm-spec-leanfiles:
+	find $(ROOT_PATH) -maxdepth 1 -name '*_spec.lean' -a ! -name '*_part_*_spec.lean' -a ! -name $(BASE)_spec.lean -delete
+
+#=============================================================================
+# olean: check lean files
 
 .PHONY: olean
 olean:

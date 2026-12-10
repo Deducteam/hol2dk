@@ -59,6 +59,4 @@ do-test5: config
 	$(MAKE) lp
 	$(MAKE) lpo
 	$(MAKE) v
-	$(MAKE) merge-spec-files
-	$(MAKE) rm-empty-deps
 	$(MAKE) vo
