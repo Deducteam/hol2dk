@@ -501,7 +501,7 @@ rm-lean:
 	if test -d $(ROOT_PATH); then find $(ROOT_PATH) -maxdepth 1 -name '*.lean' $(LEANFILES:%=-a ! -wholename $(ROOT_PATH)/%) -delete; fi
 
 .PHONY: param-lean
-param-lean: $(BASE)_param.lean
+param-lean: $(ROOT_PATH)/$(BASE)_param.lean
 
 #=============================================================================
 # merge-spec-lfiles

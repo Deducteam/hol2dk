@@ -1175,7 +1175,7 @@ let export_theorems f b map_thid_name cond =
 (* Called in Makefile by the command "theory". Generate b_theory.lp
    with, for a type declaration for each type, axiom and named theorem. *)
 let export_theory b map_thid_name =
-  let oc = log_open_out (b^"_theory.lp") in
+  let oc = log_open_out (b^"_param.lp") in
   string oc (string_of_file "theory_hol.lp");
   string oc "\n/* type constructors */\n";
   list decl_typ oc (types_notin_theory_hol());

@@ -780,7 +780,7 @@ let theory oc =
 ;;
 
 let export_theory b map_thid_name =
-  export (b^"_theory")
+  export (b^"_param")
     (fun oc ->
        theory oc;
        string oc "\n(; theorems ;)\n";
