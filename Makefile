@@ -324,8 +324,8 @@ rm-v:
 .PHONY: opam
 opam: $(BASE_FILES:%=%.v) $(BASE)_opam.v
 
-.PHONY: param-v
-param-v: $(BASE)_param.v
+.PHONY: param-rocq
+param-rocq: $(BASE)_param.v
 
 #=============================================================================
 # merge-spec-vfiles
