@@ -302,12 +302,12 @@ rm-lpo:
 
 .PHONY: v
 v:
-	$(MAKE) SET_LP_FILES=1 v-files
+	$(MAKE) SET_LP_FILES=1 vfiles
 	$(MAKE) merge-spec-vfiles
 	$(MAKE) SET_V_FILES=1 rm-empty-vfiles
 
-.PHONY: v-files
-v-files: $(LP_FILES:%.lp=%.v)
+.PHONY: vfiles
+vfiles: $(LP_FILES:%.lp=%.v)
 
 %.v: %.lp
 	@echo lambdapi export -o stt_rocq $<
@@ -332,17 +332,17 @@ param-v: $(BASE)_param.v
 
 .PHONY: merge-spec-vfiles
 merge-spec-vfiles:
-	$(MAKE) SET_VFILES_TO_UPDATE=1 update-vfiles
+	$(MAKE) SET_V_FILES_TO_UPDATE=1 update-vfiles
 	$(MAKE) update-vo-mk
 	$(MAKE) $(BASE)_spec.v
 	$(MAKE) rm-spec-vfiles
 
-ifeq ($(SET_VFILES_TO_UPDATE),1)
-VFILES_TO_UPDATE := $(shell find . -maxdepth 1 -a -name '*.v' -a ! -name '*_spec.v' -a ! -name '*_term_abbrevs*.v' -a ! -name $(BASE)_types.v -a ! -name $(BASE)_terms.v -a ! -name $(BASE)_axioms.v -a ! -name $(BASE)_type_abbrevs.v $(VOFILES:%.vo=-a ! -name %.v))
+ifeq ($(SET_V_FILES_TO_UPDATE),1)
+V_FILES_TO_UPDATE := $(shell find . -maxdepth 1 -a -name '*.v' -a ! -name '*_spec.v' -a ! -name '*_term_abbrevs*.v' -a ! -name $(BASE)_types.v -a ! -name $(BASE)_terms.v -a ! -name $(BASE)_axioms.v -a ! -name $(BASE)_type_abbrevs.v $(VOFILES:%.vo=-a ! -name %.v))
 endif
 
 .PHONY: update-vfiles
-update-vfiles: $(VFILES_TO_UPDATE:%=%.update)
+update-vfiles: $(V_FILES_TO_UPDATE:%=%.update)
 
 # f.v.update replaces in f.v all "Require Import *_spec" (except
 # modules of the form "*_part_*_spec") by "Require Import
@@ -469,12 +469,12 @@ tvs:
 
 .PHONY: lean
 lean: tvs
-	$(MAKE) SET_LP_FILES=1 lean-files
-	$(MAKE) merge-spec-leanfiles
-	$(MAKE) rm-empty-leanfiles
+	$(MAKE) SET_LP_FILES=1 lfiles
+	$(MAKE) merge-spec-lfiles
+	$(MAKE) SET_L_FILES=1 rm-empty-lfiles
 
-.PHONY: lean-files
-lean-files: $(ROOT_PATH).lean $(LP_FILES:%.lp=$(ROOT_PATH)/%.lean)
+.PHONY: lfiles
+lfiles: $(ROOT_PATH).lean $(LP_FILES:%.lp=$(ROOT_PATH)/%.lean)
 ifneq ($(SET_LP_FILES),1)
 	$(MAKE) SET_LP_FILES=1 $@
 endif
@@ -503,19 +503,19 @@ rm-lean:
 param-lean: $(BASE)_param.lean
 
 #=============================================================================
-# merge-spec-leanfiles
+# merge-spec-lfiles
 
-merge-spec-leanfiles:
-	$(MAKE) SET_LEANFILES_TO_UPDATE=1 update-leanfiles
+merge-spec-lfiles:
+	$(MAKE) SET_L_FILES_TO_UPDATE=1 update-lfiles
 	$(MAKE) $(ROOT_PATH)/$(BASE)_spec.lean
-	$(MAKE) rm-spec-leanfiles
+	$(MAKE) rm-spec-lfiles
 
-ifeq ($(SET_LEANFILES_TO_UPDATE),1)
-LEANFILES_TO_UPDATE := $(shell find $(ROOT_PATH) -maxdepth 1 -a -name '*.lean' -a ! -name '*_spec.lean' -a ! -name '*_term_abbrevs*.lean' -a ! -name $(BASE)_types.lean -a ! -name $(BASE)_terms.lean -a ! -name $(BASE)_axioms.lean -a ! -name $(BASE)_type_abbrevs.lean)
+ifeq ($(SET_L_FILES_TO_UPDATE),1)
+L_FILES_TO_UPDATE := $(shell find $(ROOT_PATH) -maxdepth 1 -a -name '*.lean' -a ! -name '*_spec.lean' -a ! -name '*_term_abbrevs*.lean' -a ! -name $(BASE)_types.lean -a ! -name $(BASE)_terms.lean -a ! -name $(BASE)_axioms.lean -a ! -name $(BASE)_type_abbrevs.lean)
 endif
 
-.PHONY: update-leanfiles
-update-leanfiles: $(LEANFILES_TO_UPDATE:%=%.update)
+.PHONY: update-lfiles
+update-lfiles: $(L_FILES_TO_UPDATE:%=%.update)
 
 # f.lean.update replaces in f.lean all "import *_spec" (except modules
 # of the form "*_part_*_spec") by "import $(ROOT_PATH).$(BASE)_spec",
@@ -540,13 +540,29 @@ $(ROOT_PATH)/$(BASE)_spec.lean:
 	@grep -e '^set_option ' $(ROOT_PATH)/$(BASE)_types.lean >> $@
 	@find $(ROOT_PATH) -maxdepth 1 -name '*_spec.lean' -a ! -wholename $@ -a ! -name '*_part_*_spec.lean' | xargs cat | sed -e '/^import /d' -e 's/^nonrec theorem /axiom /' -e 's/ := .*//' -e '/^open /d' -e '/^namespace /d' -e '/^set_option /d' -e '/^$$/d' >> $@
 
-.PHONY: rm-spec-leanfiles
-rm-spec-leanfiles:
+.PHONY: rm-spec-lfiles
+rm-spec-lfiles:
 	find $(ROOT_PATH) -maxdepth 1 -name '*_spec.lean' -a ! -name '*_part_*_spec.lean' -a ! -name $(BASE)_spec.lean -delete
+
+#=============================================================================
+# rm-empty-lfiles
+
+ifeq ($(SET_L_FILES),1)
+L_FILES := $(wildcard $(ROOT_PATH)/*.lean)
+endif
+
+.PHONY: rm-empty-lfiles
+rm-empty-lfiles: $(L_FILES:%=%.rm)
+
+%.lean.rm: %.lean
+	@echo update $<
+	@sed -i -e "/^\(import\|open\) $(ROOT_PATH)\.theory_hol$$/d" -e "/^\(import\|open\) $(ROOT_PATH)\.$(BASE)_types$$/d" -e "/^\(import\|open\) $(ROOT_PATH)\.$(BASE)_axioms$$/d" $<
 
 #=============================================================================
 # olean: check lean files
 
 .PHONY: olean
 olean:
+	lake update
+	lake exe cache get
 	lake build
