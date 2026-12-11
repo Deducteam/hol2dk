@@ -10,7 +10,6 @@ default: help
 
 BASE := $(shell if test -f BASE; then cat BASE; fi)
 ROOT_PATH := $(shell if test -f ROOT_PATH; then cat ROOT_PATH; fi)
-ENCODING := $(shell if test -f ENCODING; then cat ENCODING; fi)
 MAPPING := $(shell if test -f MAPPING; then cat MAPPING; fi)
 RENAMING := $(shell if test -f RENAMING; then cat RENAMING; fi)
 REQUIRING := $(shell if test -f REQUIRING; then cat REQUIRING; fi)
@@ -28,7 +27,7 @@ HOL2DK := hol2dk --root-path $(ROOT_PATH)
 #=============================================================================
 # lambdapi export options
 
-EXPORT_OPTIONS := --encoding $(ENCODING) --mapping $(MAPPING) --renaming $(RENAMING) --requiring "$(REQUIRING)" --use-notations -w -v 0
+EXPORT_OPTIONS := --encoding $(HOL2DK_DIR)/encoding.lp --mapping $(MAPPING) --renaming $(RENAMING) --requiring "$(REQUIRING)" --use-notations -w -v 0
 
 #=============================================================================
 # base files (types, constants and axioms)
@@ -316,7 +315,7 @@ vfiles: $(LP_FILES:%.lp=%.v)
 
 .PHONY: clean-v
 clean-v: rm-v clean-vo
-	-rm -f vo.mk
+	-rm -f vo.mk $(BASE)_spec.v.tmp
 
 .PHONY: rm-v
 rm-v:
@@ -349,7 +348,7 @@ update-vfiles: $(V_FILES_TO_UPDATE:%=%.update)
 # modules of the form "*_part_*_spec") by "Require Import
 # $(ROOT_PATH).$(BASE)_spec", and remove duplicated lines.
 # https://stackoverflow.com/questions/71744922/how-do-i-remove-duplicate-lines-using-sed-without-sorting
-%.v.update:
+%.v.update: %.v
 	@echo update $*.v
 	@sed -i -e 's/^\(Require .*_part_.*_spec\)\.$$/\1_./g' -e "s/^Require .*_spec\.$$/Require Import $(ROOT_PATH).$(BASE)_spec./" -e 's/^\(Require .*_part_.*_spec\)_\.$$/\1./' $*.v
 	@sed -i -e '$$!N; /^\(Require .*\)\n\1$$/!P; D' $*.v
@@ -366,11 +365,12 @@ update-vo-mk: vo.mk
 
 $(BASE)_spec.v:
 	@echo generate $@ ...
-	@echo Require Import $(REQUIRING). > $@
-	@echo Require Import $(ROOT_PATH).theory_hol. >> $@
-	@echo Require Import $(ROOT_PATH).$(BASE)_types. >> $@
-	@echo Require Import $(ROOT_PATH).$(BASE)_terms. >> $@
-	@find . -maxdepth 1 -name '*_spec.v' -a ! -name $@ -a ! -name '*_part_*_spec.v' | xargs cat | sed -e '/^Require /d' -e 's/^Lemma /Axiom /' -e '/^Proof\./d' >> $@
+	@echo Require Import $(REQUIRING). > $@.tmp
+	@echo Require Import $(ROOT_PATH).theory_hol. >> $@.tmp
+	@echo Require Import $(ROOT_PATH).$(BASE)_types. >> $@.tmp
+	@echo Require Import $(ROOT_PATH).$(BASE)_terms. >> $@.tmp
+	@find . -maxdepth 1 -name '*_spec.v' -a ! -name $@ -a ! -name '*_part_*_spec.v' | xargs cat | sed -e '/^Require /d' -e 's/^Lemma /Axiom /' -e '/^Proof\./d' >> $@.tmp
+	mv -f $@.tmp $@
 
 .PHONY: rm-spec-vfiles
 rm-spec-vfiles:
@@ -465,12 +465,11 @@ clean-votodo: votodo
 #=============================================================================
 # lean: generate lean files
 
-.PHONY: tvs
-tvs:
+$(BASE).tvs:
 	hol2dk tvs $(BASE)
 
 .PHONY: lean
-lean: tvs
+lean:
 	$(MAKE) SET_LP_FILES=1 lfiles
 	$(MAKE) merge-spec-lfiles
 	if ! grep -q Axiom theory_hol.lean $(BASE)_types.lean $(BASE)_axioms.lean; then $(MAKE) SET_L_FILES=1 rm-empty-lfiles; fi
@@ -489,12 +488,13 @@ else
 	@(for f in $(STI_FILES:%.sti=%); do echo "import $(ROOT_PATH).$$f"; done) > $@
 endif
 
-$(ROOT_PATH)/%.lean: %.lp
-	@echo lambdapi export -o stt_lean $<
-	@lambdapi export -o stt_lean $(EXPORT_OPTIONS) --arities $(BASE).tvs $< > $@
+$(ROOT_PATH)/%.lean: $(BASE).tvs %.lp
+	@echo lambdapi export -o stt_lean $*.lp
+	@lambdapi export -o stt_lean $(EXPORT_OPTIONS) --arities $(BASE).tvs $*.lp > $@
 
 .PHONY: clean-lean
 clean-lean: rm-lean
+	-rm -f $(BASE)_spec.lean.tmp
 
 .PHONY: rm-lean
 rm-lean:
@@ -523,7 +523,7 @@ update-lfiles: $(L_FILES_TO_UPDATE:%=%.update)
 # of the form "*_part_*_spec") by "import $(ROOT_PATH).$(BASE)_spec",
 # and remove duplicated lines.
 # https://stackoverflow.com/questions/71744922/how-do-i-remove-duplicate-lines-using-sed-without-sorting
-%.lean.update:
+%.lean.update: %.lean
 	@echo update $*.lean
 	@sed -i -e 's/^\(import\|open\) \(.*_part_.*_spec\)$$/\1 \2_/g' -e "s/^\(import\|open\) .*_spec$$/\1 $(ROOT_PATH).$(BASE)_spec/" -e 's/^\(import\|open\) \(.*_part_.*_spec\)_$$/\1 \2/' $*.lean
 	@sed -i -e '$$!N;/^\(import .*\)\n\1$$/!P;D' $*.lean
@@ -531,16 +531,17 @@ update-lfiles: $(L_FILES_TO_UPDATE:%=%.update)
 
 $(ROOT_PATH)/$(BASE)_spec.lean:
 	@echo generate $@ ...
-	@echo import $(REQUIRING) > $@
-	@echo import $(ROOT_PATH).theory_hol >> $@
-	@echo import $(ROOT_PATH).$(BASE)_types >> $@
-	@echo import $(ROOT_PATH).$(BASE)_terms >> $@
-	@echo open $(ROOT_PATH).theory_hol >> $@
-	@echo open $(ROOT_PATH).$(BASE)_types >> $@
-	@echo open $(ROOT_PATH).$(BASE)_terms >> $@
-	@echo namespace $(ROOT_PATH).$(BASE)_spec >> $@
-	@grep -e '^set_option ' $(ROOT_PATH)/$(BASE)_types.lean >> $@
-	@find $(ROOT_PATH) -maxdepth 1 -name '*_spec.lean' -a ! -wholename $@ -a ! -name '*_part_*_spec.lean' | xargs cat | sed -e '/^import /d' -e 's/^nonrec theorem /axiom /' -e 's/ := .*//' -e '/^open /d' -e '/^namespace /d' -e '/^set_option /d' -e '/^$$/d' >> $@
+	@echo import $(REQUIRING) > $@.tmp
+	@echo import $(ROOT_PATH).theory_hol >> $@.tmp
+	@echo import $(ROOT_PATH).$(BASE)_types >> $@.tmp
+	@echo import $(ROOT_PATH).$(BASE)_terms >> $@.tmp
+	@echo open $(ROOT_PATH).theory_hol >> $@.tmp
+	@echo open $(ROOT_PATH).$(BASE)_types >> $@.tmp
+	@echo open $(ROOT_PATH).$(BASE)_terms >> $@.tmp
+	@echo namespace $(ROOT_PATH).$(BASE)_spec >> $@.tmp
+	@grep -e '^set_option ' $(ROOT_PATH)/$(BASE)_types.lean >> $@.tmp
+	@find $(ROOT_PATH) -maxdepth 1 -name '*_spec.lean' -a ! -wholename $@ -a ! -name '*_part_*_spec.lean' | xargs cat | sed -e '/^import /d' -e 's/^nonrec theorem /axiom /' -e 's/ := .*//' -e '/^open /d' -e '/^namespace /d' -e '/^set_option /d' -e '/^$$/d' >> $@.tmp
+	mv -f $@.tmp $@
 
 .PHONY: rm-spec-lfiles
 rm-spec-lfiles:
