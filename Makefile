@@ -304,7 +304,7 @@ rm-lpo:
 v:
 	$(MAKE) SET_LP_FILES=1 vfiles
 	$(MAKE) merge-spec-vfiles
-	$(MAKE) SET_V_FILES=1 rm-empty-vfiles
+	if ! grep -q Axiom theory_hol.v $(BASE)_types.v $(BASE)_axioms.v; then $(MAKE) SET_V_FILES=1 rm-empty-vfiles; fi
 
 .PHONY: vfiles
 vfiles: $(LP_FILES:%.lp=%.v)
@@ -384,6 +384,7 @@ endif
 
 .PHONY: rm-empty-vfiles
 rm-empty-vfiles: $(V_FILES:%=%.rm)
+	-rm -f theory_hol.v $(BASE)_types.v $(BASE)_axioms.v
 	@echo update vo.mk ...
 	@sed -e "s/ theory_hol.vo/ $(ROCQFILES:%=%o)/" -e "s/ $(BASE)_types.vo//" -e "s/ $(BASE)_axioms.vo//" vo.mk > new-vo.mk
 	@touch -r vo.mk new-vo.mk
@@ -471,7 +472,7 @@ tvs:
 lean: tvs
 	$(MAKE) SET_LP_FILES=1 lfiles
 	$(MAKE) merge-spec-lfiles
-	$(MAKE) SET_L_FILES=1 rm-empty-lfiles
+	if ! grep -q Axiom theory_hol.lean $(BASE)_types.lean $(BASE)_axioms.lean; then $(MAKE) SET_L_FILES=1 rm-empty-lfiles; fi
 
 .PHONY: lfiles
 lfiles: $(ROOT_PATH).lean $(LP_FILES:%.lp=$(ROOT_PATH)/%.lean)
@@ -553,6 +554,7 @@ endif
 
 .PHONY: rm-empty-lfiles
 rm-empty-lfiles: $(L_FILES:%=%.rm)
+	-rm -f $(ROOT_PATH)/theory_hol.lean $(ROOT_PATH)/$(BASE)_types.lean $(ROOT_PATH)/$(BASE)_axioms.lean
 
 %.lean.rm: %.lean
 	@echo update $<
