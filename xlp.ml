@@ -1176,9 +1176,11 @@ let export_theorems f b map_thid_name cond =
 
 (* Called in Makefile by the command "param". Generate b_param.lp
    with, for a type declaration for each type, axiom and named theorem. *)
-let export_param b map_thid_name =
+let export_param =
+  let re = Str.regexp "≔[^;]*" in
+  fun b map_thid_name ->
   let oc = log_open_out (b^"_param.lp") in
-  string oc (string_of_file "theory_hol.lp");
+  string oc (Str.global_replace re "" (string_of_file "theory_hol.lp"));
   string oc "\n/* type constructors */\n";
   list decl_typ oc (types_notin_theory_hol());
   string oc "\n/* constants */\n";
