@@ -10,6 +10,7 @@ default: help
 
 BASE := $(shell if test -f BASE; then cat BASE; fi)
 ROOT_PATH := $(shell if test -f ROOT_PATH; then cat ROOT_PATH; fi)
+ENCODING := $(shell if test -f ENCODING; then cat ENCODING; fi)
 MAPPING := $(shell if test -f MAPPING; then cat MAPPING; fi)
 RENAMING := $(shell if test -f RENAMING; then cat RENAMING; fi)
 REQUIRING := $(shell if test -f REQUIRING; then cat REQUIRING; fi)
@@ -27,7 +28,7 @@ HOL2DK := hol2dk --root-path $(ROOT_PATH)
 #=============================================================================
 # lambdapi export options
 
-EXPORT_OPTIONS := --encoding $(HOL2DK_DIR)/encoding.lp --mapping $(MAPPING) --renaming $(RENAMING) --requiring "$(REQUIRING)" --use-notations -w -v 0
+EXPORT_OPTIONS := --encoding $(ENCODING) --mapping $(MAPPING) --renaming $(RENAMING) --requiring "$(REQUIRING)" --use-notations -w -v 0
 
 #=============================================================================
 # base files (types, constants and axioms)
