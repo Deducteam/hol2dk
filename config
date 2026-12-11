@@ -35,7 +35,7 @@ effect in the current directory:
 - create a file LEANFILES containing the list of Lean files given in argument
 - copy \$deps.mk and the Rocq files given in argument
 - copy theory_hol.dk and theory_hol.lp from \$HOL2DK_DIR
-- add links to Makefile, BIG_FILES, part.mk and spec.mk from \$HOL2DK_DIR
+- add links to Makefile and BIG_FILES from \$HOL2DK_DIR
 - add links to \$hollight_file.prf, \$hollight_file.nbp, \$hollight_file.sig, \$hollight_file.thm, \$hollight_file.pos, and \$hollight_file.use files in \$HOLLIGHT_DIR
 __EOF__
 }
@@ -192,7 +192,7 @@ do
     cp -f $HOL2DK_DIR/$f .
 done
 
-for f in Makefile BIG_FILES part.mk spec.mk
+for f in Makefile BIG_FILES part.mk
 do
     echo ln -f -s $HOL2DK_DIR/$f
     ln -f -s $HOL2DK_DIR/$f

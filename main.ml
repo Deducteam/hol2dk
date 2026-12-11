@@ -233,7 +233,8 @@ let make nb_proofs dg b =
   log_gen dump_file;
   let oc = open_out dump_file in
   out oc "# file generated with: hol2dk mkfile %s\n" b;
-  out oc "MAKEFLAGS += -r -j$(shell nproc)\n";
+  out oc "MAKEFLAGS += -r -j$(shell nproc 2>/dev/null \
+          || sysctl -n hw.ncpu 2>/dev/null || echo 1)\n";
   out oc "\nNB_PARTS := %d\n" nb_parts;
   out oc "\ninclude part.mk\n\n";
   let cmd i x y =
@@ -965,9 +966,9 @@ and command = function
 
   | "opam"::_ -> wrong_nb_args()
 
-  (* To generate b_theory.lp with a symbol declaration for each type,
+  (* To generate b_param.lp with a symbol declaration for each type,
      axiom and named theorem. *)
-  | ["theory";f] ->
+  | ["param";f] ->
      let dk = is_dk f in
      let b = Filename.chop_extension f in
      read_sig b;
@@ -979,9 +980,9 @@ and command = function
        else Xlp.export_theory b map_thid_name
      end;
      close_in !Xproof.ic_prf;
-     write_val (b^"_theory.tvs") !Xlp.tvs_map
+     write_val (b^"_param.tvs") !Xlp.tvs_map
 
-  | "theory"::_ -> wrong_nb_args()
+  | "param"::_ -> wrong_nb_args()
 
   (* Called in Makefile to generate, for each file g.ml required by
      f.ml, a file g.lp with a declaration "symbol thm_name : type" for
