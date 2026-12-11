@@ -14,7 +14,7 @@ fi
 
 usage() {
     cat <<__EOF__
-usage: `basename $0` \$hollight_file.ml \$root_path [--mapping \$mapping.lp] [--renaming \$renaming.lp] [rocq_or_lean_file_or_module] ... [\$deps.mk]
+usage: `basename $0` \$hollight_file.ml \$root_path [--encoding \$encoding.lp] [--mapping \$mapping.lp] [--renaming \$renaming.lp] [rocq_or_lean_file_or_module] ... [\$deps.mk]
 
 arguments:
   \$hollight_file.ml: path to an ml file relative to \$HOLLIGHT_DIR
@@ -28,6 +28,7 @@ effect in the current directory:
 - create a file ROOT_PATH containing \$root_path
 - create a file lambdapi.pkg
 - create a file _CoqProject
+- create a file ENCODING containing \$encoding.lp
 - create a file MAPPING containing \$mapping.lp
 - create a file RENAMING containing \$renaming.lp
 - create a file REQUIRING containing the list of module names that need to be imported (in the same order as they are given in the command)
@@ -49,6 +50,13 @@ if test $# -eq 0; then usage; exit 0; fi
 parse_args() {
     if test $# -ne 0; then
         case $1 in
+            --encoding)
+                if test -n "$encoding"; then error 'encoding file already set'; fi
+                shift
+                if test $# -eq 0; then error 'encoding file missing'; fi
+                encoding=$1
+                shift
+                parse_args $*;;
             --mapping)
                 if test -n "$mapping"; then error 'mapping file already set'; fi
                 shift
@@ -139,6 +147,13 @@ echo root_path = $root_path >> lambdapi.pkg
 
 echo create _CoqProject ...
 echo "-R . $root_path ." > _CoqProject
+
+echo create ENCODING ...
+if test -z "$encoding"
+then
+    encoding=$HOL2DK_DIR/encoding.lp
+fi
+echo $encoding > ENCODING
 
 echo create MAPPING ...
 if test -z "$mapping"
