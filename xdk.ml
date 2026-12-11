@@ -779,7 +779,7 @@ let theory oc =
   decl_axioms oc !the_axioms
 ;;
 
-let export_theory b map_thid_name =
+let export_param b map_thid_name =
   export (b^"_param")
     (fun oc ->
        theory oc;
