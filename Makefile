@@ -117,10 +117,8 @@ $(BASE_FILES:%=%.lp) &:
 $(BASE)_opam.lp:
 	$(HOL2DK) opam $(BASE).lp
 
-# FIXME: $(BASE)_theory clashes with theory_hol when $(BASE) = hol
-
-$(BASE)_theory.lp:
-	$(HOL2DK) theory $(BASE).lp
+$(BASE)_param.lp:
+	$(HOL2DK) param $(BASE).lp
 
 #=============================================================================
 # max files (for big files only)
@@ -300,28 +298,6 @@ rm-lpo:
 	-find . -maxdepth 1 -name '*.lpo' -delete
 
 #=============================================================================
-# opam: generate rocq files for the opam library
-
-.PHONY: opam
-opam: $(BASE_FILES:%=%.v) $(BASE)_opam.v
-
-.PHONY: clean-opam
-clean-opam:
-	-rm -f $(BASE)_opam.*
-
-#=============================================================================
-# theory: generate rocq and lean theory files
-
-# FIXME: $(BASE)_theory clashes with theory_hol when $(BASE) = hol
-
-.PHONY: theory
-theory: $(BASE)_theory.v
-
-.PHONY: clean-theory
-clean-theory:
-	-rm -f $(BASE)_theory.*
-
-#=============================================================================
 # v: generation of rocq files
 
 .PHONY: v
@@ -344,6 +320,12 @@ clean-v: rm-v clean-vo
 .PHONY: rm-v
 rm-v:
 	-find . -maxdepth 1 -name '*.v' $(ROCQFILES:%=-a ! -wholename ./%) -delete
+
+.PHONY: opam
+opam: $(BASE_FILES:%=%.v) $(BASE)_opam.v
+
+.PHONY: param-v
+param-v: $(BASE)_param.v
 
 #=============================================================================
 # merge-spec-vfiles
@@ -516,6 +498,9 @@ clean-lean: rm-lean
 rm-lean:
 	-rm -f $(ROOT_PATH).lean
 	if test -d $(ROOT_PATH); then find $(ROOT_PATH) -maxdepth 1 -name '*.lean' $(LEANFILES:%=-a ! -wholename $(ROOT_PATH)/%) -delete; fi
+
+.PHONY: param-lean
+param-lean: $(BASE)_param.lean
 
 #=============================================================================
 # merge-spec-leanfiles
