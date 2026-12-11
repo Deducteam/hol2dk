@@ -1177,7 +1177,7 @@ let export_theorems f b map_thid_name cond =
 (* Called in Makefile by the command "param". Generate b_param.lp
    with, for a type declaration for each type, axiom and named theorem. *)
 let export_param =
-  let re = Str.regexp "≔[^;]*" in
+  let re = Str.regexp "[ \t\n]*≔[^;]*" in
   fun b map_thid_name ->
   let oc = log_open_out (b^"_param.lp") in
   string oc (Str.global_replace re "" (string_of_file "theory_hol.lp"));
