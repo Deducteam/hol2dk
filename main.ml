@@ -976,8 +976,8 @@ and command = function
      read_pos b;
      init_proof_reading b;
      begin
-       if dk then Xdk.export_theory b map_thid_name
-       else Xlp.export_theory b map_thid_name
+       if dk then Xdk.export_param b map_thid_name
+       else Xlp.export_param b map_thid_name
      end;
      close_in !Xproof.ic_prf;
      write_val (b^"_param.tvs") !Xlp.tvs_map

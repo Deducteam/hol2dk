@@ -601,7 +601,7 @@ let definition_of n =
   in List.find_map f !the_definitions
 ;;
 
-let decl_sym oc (hollight_name,b) =
+let decl_sym with_proof oc (hollight_name,b) =
   let n = lp_name hollight_name in
   let tvsb = tyvars b in
   update_tvs_map n tvsb;
@@ -620,18 +620,20 @@ let decl_sym oc (hollight_name,b) =
        string oc " : Prf "; unabbrev_term rmap oc t; string oc ";\n"
      | _ ->
         string oc "symbol "; string oc n; typ_vars oc tvsb;
-        string oc " : El "; raw_typ oc b; string oc " ≔ ";
-        unabbrev_term rmap oc r; string oc ";\n";
-        match tvsb with
-        | [] ->
-           string oc "opaque symbol "; string oc n; string oc "_def";
-           typ_vars oc tvst; string oc " : Prf "; unabbrev_term rmap oc t;
-           string oc " ≔ REFL "; string oc n; string oc ";\n"
-        | _ ->
-           string oc "opaque symbol "; string oc n; string oc "_def";
-           typ_vars oc tvst; string oc " : Prf "; unabbrev_term rmap oc t;
-           string oc " ≔ REFL (@"; string oc n; char oc ' ';
-           typ_params oc tvsb; string oc ");\n"
+        string oc " : El "; raw_typ oc b;
+        if with_proof then begin
+          string oc " ≔ "; unabbrev_term rmap oc r; string oc ";\nopaque "
+        end else string oc ";\n";
+        string oc "symbol "; string oc n; string oc "_def";
+        typ_vars oc tvst; string oc " : Prf "; unabbrev_term rmap oc t;
+        if with_proof then begin
+          string oc " ≔ REFL ";
+          match tvsb with
+          | [] -> string oc n
+          | _ -> string oc "(@"; string oc n;
+            char oc ' '; typ_params oc tvsb; char oc ')'
+        end;
+        string oc ";\n"
 ;;
 
 let decl_axioms oc ths =
@@ -1123,7 +1125,7 @@ let export_types b =
 
 let export_terms b =
   export (b^"_terms") [b^"_types"]
-    (fun oc -> list decl_sym oc (constants_notin_theory_hol()))
+    (fun oc -> list (decl_sym true) oc (constants_notin_theory_hol()))
 ;;
 
 let export_axioms b =
@@ -1172,15 +1174,17 @@ let export_theorems f b map_thid_name cond =
     (out_map_thid_name map_thid_name cond false)
 ;;
 
-(* Called in Makefile by the command "theory". Generate b_theory.lp
+(* Called in Makefile by the command "param". Generate b_param.lp
    with, for a type declaration for each type, axiom and named theorem. *)
-let export_theory b map_thid_name =
-  let oc = log_open_out (b^"_theory.lp") in
-  string oc (string_of_file "theory_hol.lp");
+let export_param =
+  let re = Str.regexp "[ \t\n]*≔[^;]*" in
+  fun b map_thid_name ->
+  let oc = log_open_out (b^"_param.lp") in
+  string oc (Str.global_replace re "" (string_of_file "theory_hol.lp"));
   string oc "\n/* type constructors */\n";
   list decl_typ oc (types_notin_theory_hol());
   string oc "\n/* constants */\n";
-  list decl_sym oc (constants_notin_theory_hol());
+  list (decl_sym false) oc (constants_notin_theory_hol());
   string oc "\n/* axioms */\n";
   decl_axioms oc !the_axioms;
   string oc "\n/* theorems */\n";

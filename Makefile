@@ -324,8 +324,8 @@ rm-v:
 .PHONY: opam
 opam: $(BASE_FILES:%=%.v) $(BASE)_opam.v
 
-.PHONY: param-v
-param-v: $(BASE)_param.v
+.PHONY: param-rocq
+param-rocq: $(BASE)_param.v
 
 #=============================================================================
 # merge-spec-vfiles
@@ -501,7 +501,7 @@ rm-lean:
 	if test -d $(ROOT_PATH); then find $(ROOT_PATH) -maxdepth 1 -name '*.lean' $(LEANFILES:%=-a ! -wholename $(ROOT_PATH)/%) -delete; fi
 
 .PHONY: param-lean
-param-lean: $(BASE)_param.lean
+param-lean: $(ROOT_PATH)/$(BASE)_param.lean
 
 #=============================================================================
 # merge-spec-lfiles
