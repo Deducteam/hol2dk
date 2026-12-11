@@ -622,22 +622,17 @@ let decl_sym with_proof oc (hollight_name,b) =
         string oc "symbol "; string oc n; typ_vars oc tvsb;
         string oc " : El "; raw_typ oc b;
         if with_proof then begin
-          string oc " ≔ "; unabbrev_term rmap oc r; string oc ";\n"
+          string oc " ≔ "; unabbrev_term rmap oc r; string oc ";\nopaque "
         end;
-        match tvsb with
-        | [] ->
-           string oc "opaque symbol "; string oc n; string oc "_def";
-           typ_vars oc tvst; string oc " : Prf "; unabbrev_term rmap oc t;
-           if with_proof then begin
-             string oc " ≔ REFL "; string oc n; string oc ";\n"
-           end
-        | _ ->
-           string oc "opaque symbol "; string oc n; string oc "_def";
-           typ_vars oc tvst; string oc " : Prf "; unabbrev_term rmap oc t;
-           if with_proof then begin
-             string oc " ≔ REFL (@"; string oc n; char oc ' ';
-             typ_params oc tvsb; string oc ");\n"
-           end
+        string oc "symbol "; string oc n; string oc "_def";
+        typ_vars oc tvst; string oc " : Prf "; unabbrev_term rmap oc t;
+        if with_proof then begin
+          string oc " ≔ REFL ";
+          match tvsb with
+          | [] -> string oc n; string oc ";\n"
+          | _ -> string oc "(@"; string oc n; char oc ' '; typ_params oc tvsb;
+            string oc ");\n"
+        end
 ;;
 
 let decl_axioms oc ths =
