@@ -68,7 +68,7 @@ help:
 # clean-all
 
 .PHONY: clean-all
-clean-all: clean-split clean-lp clean-opam
+clean-all: clean-split clean-lp
 
 #=============================================================================
 # split: generate the data files necessary to translate HOL-Light
