@@ -1211,8 +1211,9 @@ and command = function
     Array.iter read_tvs_file (Sys.readdir ".");
     (* add symbols that are already defined in theory_hol.lp
        and take a [Nonempty _] argument when translated to Lean. *)
-    write_val n (MapStr.add (Xlp.lp_name "el") 1
-                   (MapStr.add (Xlp.lp_name "@") 1 !map))
+    write_val n (MapStr.add (Xlp.lp_name "=") 1
+                  (MapStr.add (Xlp.lp_name "el") 1
+                   (MapStr.add (Xlp.lp_name "@") 1 !map)))
 
   | "tvs"::_ -> wrong_nb_args()
 
