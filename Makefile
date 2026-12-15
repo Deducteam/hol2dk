@@ -488,9 +488,9 @@ else
 	@(for f in $(STI_FILES:%.sti=%); do echo "import $(ROOT_PATH).$$f"; done) > $@
 endif
 
-$(ROOT_PATH)/%.lean: %.lp $(BASE).tvs
-	@echo lambdapi export -o stt_lean $<
-	@lambdapi export -o stt_lean $(EXPORT_OPTIONS) --arities $(BASE).tvs $< > $@
+$(ROOT_PATH)/%.lean: $(BASE).tvs %.lp
+	@echo lambdapi export -o stt_lean $*.lp
+	@lambdapi export -o stt_lean $(EXPORT_OPTIONS) --arities $(BASE).tvs $*.lp > $@
 
 .PHONY: clean-lean
 clean-lean: rm-lean
