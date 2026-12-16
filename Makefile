@@ -473,6 +473,7 @@ lean:
 	$(MAKE) SET_LP_FILES=1 lfiles
 	$(MAKE) merge-spec-lfiles
 	if ! grep -q Axiom theory_hol.lean $(BASE)_types.lean $(BASE)_axioms.lean; then $(MAKE) SET_L_FILES=1 rm-empty-lfiles; fi
+	$(MAKE) opam-lean-attr
 
 .PHONY: lfiles
 lfiles: $(ROOT_PATH).lean $(LP_FILES:%.lp=$(ROOT_PATH)/%.lean)
@@ -542,6 +543,11 @@ $(ROOT_PATH)/$(BASE)_spec.lean:
 	@grep -e '^set_option ' $(ROOT_PATH)/$(BASE)_types.lean >> $@.tmp
 	@find $(ROOT_PATH) -maxdepth 1 -name '*_spec.lean' -a ! -wholename $@ -a ! -name '*_part_*_spec.lean' | xargs cat | sed -e '/^import /d' -e 's/^nonrec theorem /axiom /' -e 's/ := .*//' -e '/^open /d' -e '/^namespace /d' -e '/^set_option /d' -e '/^$$/d' >> $@.tmp
 	mv -f $@.tmp $@
+
+.PHONY: opam-lean-attr
+opam-lean-attr:
+	@echo update $(ROOT_PATH)/$(BASE)_opam.lean
+	@sed -i -e '/^@\[hol_readable HolTheoryInst\]$$/d' -e '/^axiom thm_/i @[hol_readable HolTheoryInst]' $(ROOT_PATH)/$(BASE)_opam.lean
 
 .PHONY: rm-spec-lfiles
 rm-spec-lfiles:
