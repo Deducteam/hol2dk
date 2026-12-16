@@ -539,8 +539,7 @@ $(ROOT_PATH)/$(BASE)_spec.lean:
 	@echo open $(ROOT_PATH).$(BASE)_types >> $@.tmp
 	@echo open $(ROOT_PATH).$(BASE)_terms >> $@.tmp
 	@echo namespace $(ROOT_PATH).$(BASE)_spec >> $@.tmp
-	@grep -e '^set_option ' $(ROOT_PATH)/$(BASE)_types.lean >> $@.tmp
-	@find $(ROOT_PATH) -maxdepth 1 -name '*_spec.lean' -a ! -wholename $@ -a ! -name '*_part_*_spec.lean' | xargs cat | sed -e '/^import /d' -e 's/^nonrec theorem /axiom /' -e 's/ := .*//' -e '/^open /d' -e '/^namespace /d' -e '/^set_option /d' -e '/^$$/d' >> $@.tmp
+	@find $(ROOT_PATH) -maxdepth 1 -name '*_spec.lean' -a ! -wholename $@ -a ! -name '*_part_*_spec.lean' | xargs cat | sed -e '/^import /d' -e 's/^nonrec theorem /axiom /' -e 's/ := .*//' -e '/^open /d' -e '/^namespace /d' -e '/^$$/d' >> $@.tmp
 	mv -f $@.tmp $@
 
 .PHONY: rm-spec-lfiles
