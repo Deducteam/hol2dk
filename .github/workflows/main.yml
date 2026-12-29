@@ -1,17 +1,43 @@
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-  push:
     paths:
       - '.github/workflows/main.yml'
       - '*.ml'
+      - '*.lp'
+      - '*.dk'
+      - '*.mk'
+      - 'test/**'
       - 'Makefile'
       - 'dune'
       - 'dune-project'
+      - 'hol2dk.opam'
+      - 'BIG_FILES'
+      - 'config'
+      - 'patch'
+      - 'unpatch'
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/main.yml'
+      - '*.ml'
+      - '*.lp'
+      - '*.dk'
+      - '*.mk'
+      - 'test/**'
+      - 'Makefile'
+      - 'dune'
+      - 'dune-project'
+      - 'hol2dk.opam'
+      - 'BIG_FILES'
       - 'config'
       - 'patch'
       - 'unpatch'
   workflow_dispatch:
+# cancel the previous runs of a pull request when it is updated
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
   ci:
     strategy:
@@ -26,6 +52,7 @@ jobs:
         dedukti-version: [2.7]
         rocq-core-version: [9.3.0]
         rocq-stdlib-version: [9.2.0]
+        tests: ['1-4', '5'] # test 5 is the longest one
     runs-on: ubuntu-latest
     steps:
     # actions/checkout must be done BEFORE avsm/setup-ocaml
@@ -35,32 +62,74 @@ jobs:
         uses: avsm/setup-ocaml@v3
         with:
           ocaml-compiler: ${{ matrix.ocaml-version }}
+      - name: Get lambdapi commit
+        id: lambdapi
+        run: |
+          sha=`git ls-remote https://github.com/Deducteam/lambdapi refs/heads/master | cut -f1`
+          test -n "$sha"
+          echo "sha=$sha" >> $GITHUB_OUTPUT
+        if: matrix.lambdapi-version == 'master'
+    # increase the numbers after "opam-" to force a rebuild of the opam switch
+    # if only the lambdapi commit has changed, then the switch of a previous
+    # commit is restored (restore-keys) and only lambdapi is reinstalled:
+    # - cache-hit is true if the switch has the right lambdapi commit
+    # - cache-matched-key is empty if no switch has been restored
+      - name: Restore opam switch
+        id: opam
+        uses: actions/cache/restore@v6
+        with:
+          path: _opam
+          key: opam-1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.ocaml-version }}-${{ matrix.dune-version }}-${{ matrix.camlp5-version }}-${{ matrix.hol-light-version }}-${{ matrix.dedukti-version }}-${{ matrix.rocq-core-version }}-${{ matrix.rocq-stdlib-version }}-${{ matrix.lambdapi-version }}-${{ steps.lambdapi.outputs.sha }}
+          restore-keys: opam-1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.ocaml-version }}-${{ matrix.dune-version }}-${{ matrix.camlp5-version }}-${{ matrix.hol-light-version }}-${{ matrix.dedukti-version }}-${{ matrix.rocq-core-version }}-${{ matrix.rocq-stdlib-version }}-${{ matrix.lambdapi-version }}-
+    # system packages are not in the cached opam switch
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y `opam list --installed --depexts --color=never`
+        if: steps.opam.outputs.cache-matched-key != ''
       - name: Install dune
         run: opam pin dune ${{ matrix.dune-version }}
+        if: steps.opam.outputs.cache-matched-key == ''
+      - name: Install dedukti
+        run: |
+          opam pin dedukti ${{ matrix.dedukti-version }}
+        if: steps.opam.outputs.cache-matched-key == ''
+      - name: Install lambdapi
+        run: |
+          opam pin lambdapi ${{ matrix.lambdapi-version }}
+        if: matrix.lambdapi-version != 'master' && steps.opam.outputs.cache-matched-key == ''
+    # lambdapi must not be cloned in the hol2dk directory
+    # because "dune build" would then compile it with its tests
+    # but opam must be run in the hol2dk directory to use the switch _opam
+      - name: Install lambdapi
+        run: |
+          git clone https://github.com/Deducteam/lambdapi $RUNNER_TEMP/lambdapi
+          git -C $RUNNER_TEMP/lambdapi checkout ${{ steps.lambdapi.outputs.sha }}
+          opam install -y $RUNNER_TEMP/lambdapi
+        if: matrix.lambdapi-version == 'master' && steps.opam.outputs.cache-hit != 'true'
+      - name: Install camlp5
+        run: |
+          opam pin camlp5 ${{ matrix.camlp5-version }}
+        if: steps.opam.outputs.cache-matched-key == ''
+      - name: Install HOL-Light dependencies
+        run: |
+          opam install -y --deps-only hol_light.${{ matrix.hol-light-version }}
+        if: steps.opam.outputs.cache-matched-key == ''
+      - name: Install rocq
+        run: |
+          opam install -y rocq-core.${{ matrix.rocq-core-version }} rocq-stdlib.${{ matrix.rocq-stdlib-version }}
+        if: steps.opam.outputs.cache-matched-key == ''
+      - name: Save opam switch
+        uses: actions/cache/save@v6
+        if: steps.opam.outputs.cache-hit != 'true'
+        with:
+          path: _opam
+          key: ${{ steps.opam.outputs.cache-primary-key }}
       - name: Compile hol2dk
         run: |
           eval `opam env`
           dune build
           dune install
-      - name: Install dedukti
-        run: |
-          opam pin dedukti ${{ matrix.dedukti-version }}
-      - name: Install lambdapi
-        run: |
-          opam pin lambdapi ${{ matrix.lambdapi-version }}
-        if: matrix.lambdapi-version != 'master'
-      - name: Install lambdapi
-        run: |
-          git clone --depth 1 https://github.com/Deducteam/lambdapi
-          cd lambdapi
-          opam install -y .
-        if: matrix.lambdapi-version == 'master'
-      - name: Install camlp5
-        run: |
-          opam pin camlp5 ${{ matrix.camlp5-version }}
-      - name: Install HOL-Light dependencies
-        run: |
-          opam install -y --deps-only hol_light.${{ matrix.hol-light-version }}
       - name: Get hol-light and patch it
         run: |
           eval `opam env`
@@ -85,30 +154,32 @@ jobs:
           export HOL2DK_DIR=`pwd`
           export HOLLIGHT_DIR=`pwd`/hol-light
           make -f test/test.mk test1
+        if: matrix.tests == '1-4'
       - name: Test 2 single-threaded lp output
         run: |
           eval `opam env`
           export HOL2DK_DIR=`pwd`
           export HOLLIGHT_DIR=`pwd`/hol-light
           make -f test/test.mk test2
+        if: matrix.tests == '1-4'
       - name: Test 3 multi-threaded dk output with mk
         run: |
           eval `opam env`
           export HOL2DK_DIR=`pwd`
           export HOLLIGHT_DIR=`pwd`/hol-light
-          make -j3 -f test/test.mk test3
-      - name: Install rocq
-        run: |
-          opam install -y rocq-core.${{ matrix.rocq-core-version }} rocq-stdlib.${{ matrix.rocq-stdlib-version }}
+          make -j4 -f test/test.mk test3
+        if: matrix.tests == '1-4'
       - name: Test 4 multi-threaded lp output with mk
         run: |
           eval `opam env`
           export HOL2DK_DIR=`pwd`
           export HOLLIGHT_DIR=`pwd`/hol-light
-          make -j3 -f test/test.mk test4
+          make -j4 -f test/test.mk test4
+        if: matrix.tests == '1-4'
       - name: Test 5 multi-threaded lp output with split
         run: |
           eval `opam env`
           export HOL2DK_DIR=`pwd`
           export HOLLIGHT_DIR=`pwd`/hol-light
-          make -j3 -f test/test.mk test5
+          make -j4 -f test/test.mk test5
+        if: matrix.tests == '5'
