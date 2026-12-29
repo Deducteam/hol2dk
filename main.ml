@@ -143,9 +143,10 @@ hol2dk param $base.(dk|lp)
   generate ${base}_param.(dk|lp) with all the types, constants, axioms and
   theorem statements
 
-hol2dk files [$path/]$base.(dk|lp)
-  for each HOL-Light file required by $HOLLIGHT_DIR/$path/$base.ml, generate
-  a (dk|lp) file with the statements of the theorems proved in that file
+hol2dk files $base $file.(dk|lp)
+  for each HOL-Light file required by $HOLLIGHT_DIR/$file.ml, generate a
+  (dk|lp) file with the statements of the theorems proved in that file
+  as axioms
 
 hol2dk env
   print the values of $HOL2DK_DIR and $HOLLIGHT_DIR
