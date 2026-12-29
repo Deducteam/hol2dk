@@ -978,10 +978,9 @@ and command = function
   (* Called in Makefile to generate, for each file g.ml required by
      f.ml, a file g.lp with a declaration "symbol thm_name : type" for
      each named theorem in g.ml. *)
-  | ["files";f] ->
+  | ["files";b;f] ->
      let dk = is_dk f in
      let f = Filename.chop_extension f in
-     let b = Filename.basename f in
      read_sig b;
      let map_thid_name = read_val (b^".thm") in
      read_pos b;
