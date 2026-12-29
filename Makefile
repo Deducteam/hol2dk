@@ -106,7 +106,7 @@ rm-thp:
 # lp: generate lp files
 
 .PHONY: lp
-lp: $(BASE_FILES:%=%.lp) $(BASE)_opam.lp $(BIG_FILES:%=%.max)
+lp: $(BASE_FILES:%=%.lp) $(BIG_FILES:%=%.max)
 	$(MAKE) SET_IDX_FILES=1 SET_STI_FILES=1 lp-proofs
 	$(MAKE) SET_MIN_FILES=1 lp-abbrevs
 	$(MAKE) $(BASE)_type_abbrevs.lp
@@ -389,7 +389,7 @@ endif
 rm-empty-vfiles: $(V_FILES:%=%.rm)
 	-rm -f theory_hol.v $(BASE)_types.v $(BASE)_terms.v $(BASE)_axioms.v
 	@echo update vo.mk ...
-	@sed -e "s/ theory_hol.vo/ $(ROCQFILES:%=%o) $(BASE)_param.vo/" -e "s/ $(BASE)_\(types\|terms\|axioms\).vo//" vo.mk > new-vo.mk
+	@sed -e "s/ theory_hol.vo/ $(ROCQFILES:%=%o) $(BASE)_param.vo/" -e "s/ $(BASE)_\(types\|terms\|axioms\).vo//g" vo.mk > new-vo.mk
 	@echo $(BASE)_param.vo: $(ROCQFILES:%=%o) >> new-vo.mk
 	@touch -r vo.mk new-vo.mk
 	@cp -p new-vo.mk vo.mk
