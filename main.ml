@@ -116,9 +116,6 @@ hol2dk abbrev $base ${thm}_term_abbrevs_part_$k.lp
 hol2dk type_abbrevs $base
   generate ${file}_type_abbrevs.lp
 
-hol2dk tvs $base
-  generate $base.tvs
-
 Multi-threaded dk/lp file generation by splitting proofs in $n parts
 --------------------------------------------------------------------
 
@@ -161,9 +158,6 @@ hol2dk proof $base $x [$y]
 
 hol2dk print use $base $x
   print the contents of $base.use for theorem index $x
-
-hol2dk print $file.tvs
-  print the contents of $file.tvs (number of type parameters of each symbol)
 
 hol2dk print $file.thm
   print the contents of $file.thm (named theorems with their indexes)
@@ -809,8 +803,7 @@ and command = function
      begin
        match Filename.extension f with
        | ".thm" -> MapInt.iter (log "%d %s\n") (read_val f)
-       | ".tvs" -> MapStr.iter (log "%s %d\n") (read_val f)
-       | _ -> err "\"%s\" does not end with \".thm\" or \".tvs\"\n" f; exit 1
+       | _ -> err "\"%s\" does not end with \".thm\"\n" f; exit 1
      end
 
   | "print"::_ -> wrong_nb_args()
@@ -887,8 +880,7 @@ and command = function
        begin
          Xlp.export_types b;
          Xlp.export_terms b;
-         Xlp.export_axioms b;
-         write_val (b^"_terms.tvs") !Xlp.tvs_map
+         Xlp.export_axioms b
        end
 
   | "sig"::_ -> wrong_nb_args()
@@ -979,8 +971,7 @@ and command = function
        if dk then Xdk.export_param b map_thid_name
        else Xlp.export_param b map_thid_name
      end;
-     close_in !Xproof.ic_prf;
-     write_val (b^"_param.tvs") !Xlp.tvs_map
+     close_in !Xproof.ic_prf
 
   | "param"::_ -> wrong_nb_args()
 
@@ -1165,8 +1156,7 @@ and command = function
           the_start_idx := read_val (n^".sti");
           init_proof_reading b;
           if dk then (err "dk output not available for this command\n"; exit 1);
-          Xlp.export_theorem_proof_part b n k;
-          write_val (n^part(k)^".tvs") !Xlp.tvs_map
+          Xlp.export_theorem_proof_part b n k
      end
 
   | "thmpart"::_ -> wrong_nb_args()
@@ -1186,8 +1176,7 @@ and command = function
          Xlp.export_theorem_proof b n;
          close_in !Xproof.ic_prf;
          Xlp.export_term_abbrevs_in_one_file b n;
-         Xlp.export_theorem_deps b n;
-         write_val (n^".tvs") !Xlp.tvs_map
+         Xlp.export_theorem_deps b n
        end
 
   | "theorem"::_ -> wrong_nb_args()
@@ -1201,22 +1190,6 @@ and command = function
      MapInt.iter (fun k _ -> log "%s\n" (thm_name map_thid_name k)) map
 
   | "thms"::_ -> wrong_nb_args()
-
-  (* Merge all tvs files in a single one. *)
-  | ["tvs";b] ->
-    let map = ref MapStr.empty and n = b^".tvs" in
-    let read_tvs_file f =
-      if String.ends_with ~suffix:".tvs" f && f <> n then
-        MapStr.iter (fun s x -> map := MapStr.add s x !map) (read_val f);
-    in
-    Array.iter read_tvs_file (Sys.readdir ".");
-    (* add symbols that are already defined in theory_hol.lp
-       and take a [Nonempty _] argument when translated to Lean. *)
-    write_val n (MapStr.add (Xlp.lp_name "=") 1
-                  (MapStr.add (Xlp.lp_name "el") 1
-                   (MapStr.add (Xlp.lp_name "@") 1 !map)))
-
-  | "tvs"::_ -> wrong_nb_args()
 
   (* Merge all maps in typ files into a single map, give a unique
      index to every entry in the obtained map, generate
@@ -1281,8 +1254,7 @@ and command = function
          if dk then (err "dk output not available for this command\n"; exit 1);
          read_sig b;
          map_thid_pos := read_val (b^".thp");
-         Xlp.export_theorem_term_abbrevs_part b n k;
-         write_val (n^"_term_abbrevs"^part(k)^".tvs") !Xlp.tvs_map
+         Xlp.export_theorem_term_abbrevs_part b n k
      end
 
   | "abbrev"::_ -> wrong_nb_args()
