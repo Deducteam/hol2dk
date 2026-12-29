@@ -10,6 +10,7 @@ default: help
 
 BASE := $(shell if test -f BASE; then cat BASE; fi)
 ROOT_PATH := $(shell if test -f ROOT_PATH; then cat ROOT_PATH; fi)
+ENCODING := $(shell if test -f ENCODING; then cat ENCODING; fi)
 MAPPING := $(shell if test -f MAPPING; then cat MAPPING; fi)
 RENAMING := $(shell if test -f RENAMING; then cat RENAMING; fi)
 REQUIRING := $(shell if test -f REQUIRING; then cat REQUIRING; fi)
@@ -27,7 +28,7 @@ HOL2DK := hol2dk --root-path $(ROOT_PATH)
 #=============================================================================
 # lambdapi export options
 
-EXPORT_OPTIONS := --encoding $(HOL2DK_DIR)/encoding.lp --mapping $(MAPPING) --renaming $(RENAMING) --requiring "$(REQUIRING)" --use-notations -w -v 0
+EXPORT_OPTIONS := --encoding $(ENCODING) --mapping $(MAPPING) --renaming $(RENAMING) --requiring "$(REQUIRING)" --use-notations -w -v 0
 
 #=============================================================================
 # base files (types, constants and axioms)
@@ -209,7 +210,7 @@ lpsize:
 # clean-lp
 
 .PHONY: clean-lp
-clean-lp: rm-lp rm-lpo-mk rm-mk rm-min rm-max rm-idx rm-brv rm-brp rm-typ rm-sed rm-lpo rm-siz rm-rename-abbrevs rm-tvs clean-lpo clean-v clean-lean
+clean-lp: rm-lp rm-lpo-mk rm-mk rm-min rm-max rm-idx rm-brv rm-brp rm-typ rm-sed rm-lpo rm-siz rm-rename-abbrevs clean-lpo clean-v clean-lean
 	-rm -f lpo.mk
 
 .PHONY: rm-lp
@@ -256,10 +257,6 @@ rm-sed:
 rm-siz:
 	-find . -maxdepth 1 -name '*.siz' -delete
 
-.PHONY: rm-tvs
-rm-tvs:
-	-find . -maxdepth 1 -name '*.tvs' -delete
-
 #=============================================================================
 # lpo
 
@@ -304,14 +301,19 @@ rm-lpo:
 v:
 	$(MAKE) SET_LP_FILES=1 vfiles
 	$(MAKE) merge-spec-vfiles
-	if ! grep -q Axiom theory_hol.v $(BASE)_types.v $(BASE)_axioms.v; then $(MAKE) SET_V_FILES=1 rm-empty-vfiles; fi
+	$(MAKE) SET_V_FILES=1 rm-empty-vfiles
 
 .PHONY: vfiles
 vfiles: $(LP_FILES:%.lp=%.v)
 
+$(BASE)_param.v: $(BASE)_param.lp
+	@echo lambdapi export -o stt_rocq $<
+	@lambdapi export -o stt_rocq $(EXPORT_OPTIONS) $< | sed -e 's/^\(Require Import .*\)/\1\nRecord HOLTheory := {/' -e '/^Axiom thm_.*/d' -e 's/^Axiom \(.*\)\./  \1;/' > $@
+	@echo '}.' >> $@
+
 %.v: %.lp
 	@echo lambdapi export -o stt_rocq $<
-	@lambdapi export -o stt_rocq $(EXPORT_OPTIONS) $< > $@
+	@lambdapi export -o stt_rocq $(EXPORT_OPTIONS) --parametrized $< | sed -e "s/^Require Import $(ROOT_PATH)\.theory_hol\./Require Import $(ROOT_PATH).$(BASE)_param./" -e "/^Require Import $(ROOT_PATH)\.$(BASE)_\(types\|terms\|axioms\)/d" > $@
 
 .PHONY: clean-v
 clean-v: rm-v clean-vo
@@ -349,7 +351,7 @@ update-vfiles: $(V_FILES_TO_UPDATE:%=%.update)
 # $(ROOT_PATH).$(BASE)_spec", and remove duplicated lines.
 # https://stackoverflow.com/questions/71744922/how-do-i-remove-duplicate-lines-using-sed-without-sorting
 %.v.update: %.v
-	@echo update $*.v
+	@echo merge spec files in $*.v
 	@sed -i -e 's/^\(Require .*_part_.*_spec\)\.$$/\1_./g' -e "s/^Require .*_spec\.$$/Require Import $(ROOT_PATH).$(BASE)_spec./" -e 's/^\(Require .*_part_.*_spec\)_\.$$/\1./' $*.v
 	@sed -i -e '$$!N; /^\(Require .*\)\n\1$$/!P; D' $*.v
 
@@ -369,7 +371,7 @@ $(BASE)_spec.v:
 	@echo Require Import $(ROOT_PATH).theory_hol. >> $@.tmp
 	@echo Require Import $(ROOT_PATH).$(BASE)_types. >> $@.tmp
 	@echo Require Import $(ROOT_PATH).$(BASE)_terms. >> $@.tmp
-	@find . -maxdepth 1 -name '*_spec.v' -a ! -name $@ -a ! -name '*_part_*_spec.v' | xargs cat | sed -e '/^Require /d' -e 's/^Lemma /Axiom /' -e '/^Proof\./d' >> $@.tmp
+	@find . -maxdepth 1 -name '*_spec.v' -a ! -name $@ -a ! -name '*_part_*_spec.v' | xargs cat | sed -e '/^Require /d' -e 's/^Lemma /Axiom /' -e 's/(HOLT : HOLTheory) :/: forall HOLT : HOLTheory,/' -e '/^Proof\./d' >> $@.tmp
 	mv -f $@.tmp $@
 
 .PHONY: rm-spec-vfiles
@@ -385,16 +387,17 @@ endif
 
 .PHONY: rm-empty-vfiles
 rm-empty-vfiles: $(V_FILES:%=%.rm)
-	-rm -f theory_hol.v $(BASE)_types.v $(BASE)_axioms.v
+	-rm -f theory_hol.v $(BASE)_types.v $(BASE)_terms.v $(BASE)_axioms.v
 	@echo update vo.mk ...
-	@sed -e "s/ theory_hol.vo/ $(ROCQFILES:%=%o)/" -e "s/ $(BASE)_types.vo//" -e "s/ $(BASE)_axioms.vo//" vo.mk > new-vo.mk
+	@sed -e "s/ theory_hol.vo/ $(ROCQFILES:%=%o) $(BASE)_param.vo/" -e "s/ $(BASE)_\(types\|terms\|axioms\).vo//" vo.mk > new-vo.mk
+	@echo $(BASE)_param.vo: $(ROCQFILES:%=%o) >> new-vo.mk
 	@touch -r vo.mk new-vo.mk
 	@cp -p new-vo.mk vo.mk
 	@-rm -f new-vo.mk
 
 %.v.rm: %.v
-	@echo update $<
-	@sed -i -e "/^Require Import $(ROOT_PATH)\.theory_hol\.$$/d" -e "/^Require Import $(ROOT_PATH)\.$(BASE)_types\.$$/d" -e "/^Require Import $(ROOT_PATH)\.$(BASE)_axioms\.$$/d" $<
+	@echo remove empty deps in $<
+	@sed -i -e "s/theory_hol/$(BASE)_param/" -e "/^Require Import $(ROOT_PATH)\.$(BASE)_\(types\|terms\|axioms\)\.$$/d" $<
 
 #=============================================================================
 # vo: check rocq files
@@ -406,7 +409,7 @@ endif
 
 ifeq ($(INCLUDE_LPO_MK),1)
 vo.mk: lpo.mk
-	sed -e 's/\.lp/.v/g' -e "s/^theory_hol.vo:/theory_hol.vo: $(ROCQFILES:%=%o) /" lpo.mk > vo.mk
+	sed -e 's/\.lp/.v/g' -e "s/^theory_hol.vo:/theory_hol.vo: $(ROCQFILES:%=%o) $(BASE)_theory.vo /" lpo.mk > vo.mk
 else
 vo.mk:
 	$(MAKE) INCLUDE_LPO_MK=1 SET_LP_FILES=1 $@
@@ -465,14 +468,11 @@ clean-votodo: votodo
 #=============================================================================
 # lean: generate lean files
 
-$(BASE).tvs:
-	hol2dk tvs $(BASE)
-
 .PHONY: lean
 lean:
 	$(MAKE) SET_LP_FILES=1 lfiles
 	$(MAKE) merge-spec-lfiles
-	if ! grep -q Axiom theory_hol.lean $(BASE)_types.lean $(BASE)_axioms.lean; then $(MAKE) SET_L_FILES=1 rm-empty-lfiles; fi
+	$(MAKE) SET_L_FILES=1 rm-empty-lfiles
 	$(MAKE) opam-lean-attr
 
 .PHONY: lfiles
@@ -489,9 +489,9 @@ else
 	@(for f in $(STI_FILES:%.sti=%); do echo "import $(ROOT_PATH).$$f"; done) > $@
 endif
 
-$(ROOT_PATH)/%.lean: $(BASE).tvs %.lp
-	@echo lambdapi export -o stt_lean $*.lp
-	@lambdapi export -o stt_lean $(EXPORT_OPTIONS) --arities $(BASE).tvs $*.lp > $@
+$(ROOT_PATH)/%.lean: %.lp
+	@echo lambdapi export -o stt_lean $<
+	@lambdapi export -o stt_lean $(EXPORT_OPTIONS) --parametrized $< > $@
 
 .PHONY: clean-lean
 clean-lean: rm-lean
@@ -525,7 +525,7 @@ update-lfiles: $(L_FILES_TO_UPDATE:%=%.update)
 # and remove duplicated lines.
 # https://stackoverflow.com/questions/71744922/how-do-i-remove-duplicate-lines-using-sed-without-sorting
 %.lean.update: %.lean
-	@echo update $*.lean
+	@echo merge spec files in $*.lean
 	@sed -i -e 's/^\(import\|open\) \(.*_part_.*_spec\)$$/\1 \2_/g' -e "s/^\(import\|open\) .*_spec$$/\1 $(ROOT_PATH).$(BASE)_spec/" -e 's/^\(import\|open\) \(.*_part_.*_spec\)_$$/\1 \2/' $*.lean
 	@sed -i -e '$$!N;/^\(import .*\)\n\1$$/!P;D' $*.lean
 	@sed -i -e '$$!N;/^\(open .*\)\n\1$$/!P;D' $*.lean
@@ -561,10 +561,10 @@ endif
 
 .PHONY: rm-empty-lfiles
 rm-empty-lfiles: $(L_FILES:%=%.rm)
-	-rm -f $(ROOT_PATH)/theory_hol.lean $(ROOT_PATH)/$(BASE)_types.lean $(ROOT_PATH)/$(BASE)_axioms.lean
+	-rm -f $(ROOT_PATH)/theory_hol.lean $(ROOT_PATH)/$(BASE)_types.lean $(ROOT_PATH)/$(BASE)_terms.lean $(ROOT_PATH)/$(BASE)_axioms.lean
 
 %.lean.rm: %.lean
-	@echo update $<
+	@echo remove empty deps in $<
 	@sed -i -e "/^\(import\|open\) $(ROOT_PATH)\.theory_hol$$/d" -e "/^\(import\|open\) $(ROOT_PATH)\.$(BASE)_types$$/d" -e "/^\(import\|open\) $(ROOT_PATH)\.$(BASE)_axioms$$/d" $<
 
 #=============================================================================
