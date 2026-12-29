@@ -92,10 +92,12 @@ jobs:
         run: |
           opam pin lambdapi ${{ matrix.lambdapi-version }}
         if: matrix.lambdapi-version != 'master' && steps.opam.outputs.cache-hit != 'true'
+    # lambdapi must not be cloned in the hol2dk directory
+    # because "dune build" would then compile it with its tests
       - name: Install lambdapi
         run: |
-          git clone https://github.com/Deducteam/lambdapi
-          cd lambdapi
+          git clone https://github.com/Deducteam/lambdapi $RUNNER_TEMP/lambdapi
+          cd $RUNNER_TEMP/lambdapi
           git checkout ${{ steps.lambdapi.outputs.sha }}
           opam install -y .
         if: matrix.lambdapi-version == 'master' && steps.opam.outputs.cache-hit != 'true'
