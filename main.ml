@@ -1004,6 +1004,7 @@ and command = function
            let thm_names = thms_of_file (Filename.concat d g) in
            let cond _ n = List.mem n thm_names in
            let g = Filename.chop_extension g in
+           create_dir (Filename.dirname g);
            if dk then Xdk.export_theorems g map_thid_name cond false
            else Xlp.export_theorems g b map_thid_name cond
          in

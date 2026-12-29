@@ -90,6 +90,9 @@ let concat fs out =
 
 let remove fs = command ("rm -f "^String.concat " " fs);;
 
+(* [create_dir d] creates the directory [d] and its parents if needed. *)
+let create_dir (d:string): unit = command ("mkdir -p "^Filename.quote d);;
+
 let copy f1 f2 = log "generate %s ...\n%!" f2; command ("cp -f "^f1^" "^f2);;
 
 let rename f1 f2 = log "generate %s ...\n%!" f2; command ("mv -f "^f1^" "^f2);;
