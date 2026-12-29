@@ -409,7 +409,7 @@ endif
 
 ifeq ($(INCLUDE_LPO_MK),1)
 vo.mk: lpo.mk
-	sed -e 's/\.lp/.v/g' -e "s/^theory_hol.vo:/theory_hol.vo: $(ROCQFILES:%=%o) $(BASE)_theory.vo /" lpo.mk > vo.mk
+	sed -e 's/\.lp/.v/g' -e "s/^theory_hol.vo:/theory_hol.vo: $(ROCQFILES:%=%o) $(BASE)_param.vo /" lpo.mk > vo.mk
 else
 vo.mk:
 	$(MAKE) INCLUDE_LPO_MK=1 SET_LP_FILES=1 $@

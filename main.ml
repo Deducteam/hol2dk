@@ -142,8 +142,8 @@ Other commands
 hol2dk opam $base.(dk|lp)
   generate ${base}_opam.(dk|lp) with all the theorem statements but no proof
 
-hol2dk theory $base.(dk|lp)
-  generate ${base}_theory.(dk|lp) with all the types, constants, axioms and
+hol2dk param $base.(dk|lp)
+  generate ${base}_param.(dk|lp) with all the types, constants, axioms and
   theorem statements
 
 hol2dk files [$path/]$base.(dk|lp)

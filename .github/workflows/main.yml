@@ -17,7 +17,7 @@ on:
       - 'patch'
       - 'unpatch'
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - '.github/workflows/main.yml'
       - '*.ml'
