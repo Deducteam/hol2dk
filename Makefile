@@ -47,7 +47,7 @@ echo-big-files:
 .PHONY: find-big-files
 find-big-files:
 	@if test -f BIG_FILES; then cat BIG_FILES; fi > /tmp/big-files
-	@find . -maxdepth 1 -name '*.lp' -size +10M | sed -e 's/^.\///' -e 's/.lp$$//' -e 's/_term_abbrevs//' -e 's/_part_.*$$//' >> /tmp/big-files
+	@find . -name '*.lp' -size +10M | sed -e 's/^.\///' -e 's/.lp$$//' -e 's/_term_abbrevs//' -e 's/_part_.*$$//' >> /tmp/big-files
 	@sort -u /tmp/big-files
 
 #=============================================================================
@@ -84,19 +84,19 @@ clean-split: rm-sti rm-nbp rm-pos rm-use rm-thp
 
 .PHONY: rm-sti
 rm-sti:
-	-find . -maxdepth 1 -name '*.sti' -delete
+	-find . -name '*.sti' -delete
 
 .PHONY: rm-nbp
 rm-nbp:
-	-find . -maxdepth 1 -name '*.nbp' -a ! -name $(BASE).nbp -delete
+	-find . -name '*.nbp' -a ! -name $(BASE).nbp -delete
 
 .PHONY: rm-pos
 rm-pos:
-	-find . -maxdepth 1 -name '*.pos' -a ! -name $(BASE).pos -delete
+	-find . -name '*.pos' -a ! -name $(BASE).pos -delete
 
 .PHONY: rm-use
 rm-use:
-	-find . -maxdepth 1 -name '*.use' -a ! -name $(BASE).use -delete
+	-find . -name '*.use' -a ! -name $(BASE).use -delete
 
 .PHONY: rm-thp
 rm-thp:
@@ -186,7 +186,7 @@ rename-abbrevs: $(SED_FILES:%.sed=%.lp.rename-abbrevs)
 
 .PHONY: rm-rename-abbrevs
 rm-rename-abbrevs:
-	-find . -maxdepth 1 -name '*.rename-abbrevs' -delete
+	-find . -name '*.rename-abbrevs' -delete
 
 #=============================================================================
 # lptodo: indicate how many lp files remain to be generated
@@ -204,7 +204,7 @@ clean-lptodo: lptodo
 
 .PHONY: lpsize
 lpsize:
-	find . -maxdepth 1 -name '*.lp' -print0 | du --files0-from=- --total -s -h | tail -1
+	find . -name '*.lp' -print0 | du --files0-from=- --total -s -h | tail -1
 
 #=============================================================================
 # clean-lp
@@ -215,11 +215,11 @@ clean-lp: rm-lp rm-lpo-mk rm-mk rm-min rm-max rm-idx rm-brv rm-brp rm-typ rm-sed
 
 .PHONY: rm-lp
 rm-lp:
-	-find . -maxdepth 1 -name '*.lp' -a ! -name theory_hol.lp -a ! -wholename ./$(MAPPING) -a ! -wholename ./$(RENAMING) -delete
+	-find . -name '*.lp' -a ! -name theory_hol.lp -a ! -wholename ./$(MAPPING) -a ! -wholename ./$(RENAMING) -delete
 
 .PHONY: rm-lpo-mk
 rm-lpo-mk:
-	-find . -maxdepth 1 -name '*.lpo.mk' -delete
+	-find . -name '*.lpo.mk' -delete
 
 .PHONY: rm-mk
 rm-mk:
@@ -227,35 +227,35 @@ rm-mk:
 
 .PHONY: rm-max
 rm-max:
-	-find . -maxdepth 1 -name '*.max' -delete
+	-find . -name '*.max' -delete
 
 .PHONY: rm-idx
 rm-idx:
-	-find . -maxdepth 1 -name '*.idx' -delete
+	-find . -name '*.idx' -delete
 
 .PHONY: rm-brv
 rm-brv:
-	-find . -maxdepth 1 -name '*.brv' -delete
+	-find . -name '*.brv' -delete
 
 .PHONY: rm-brp
 rm-brp:
-	-find . -maxdepth 1 -name '*.brp' -delete
+	-find . -name '*.brp' -delete
 
 .PHONY: rm-min
 rm-min:
-	-find . -maxdepth 1 -name '*.min' -delete
+	-find . -name '*.min' -delete
 
 .PHONY: rm-typ
 rm-typ:
-	-find . -maxdepth 1 -name '*.typ' -delete
+	-find . -name '*.typ' -delete
 
 .PHONY: rm-sed
 rm-sed:
-	-find . -maxdepth 1 -name '*.sed' -delete
+	-find . -name '*.sed' -delete
 
 .PHONY: rm-siz
 rm-siz:
-	-find . -maxdepth 1 -name '*.siz' -delete
+	-find . -name '*.siz' -delete
 
 #=============================================================================
 # lpo
@@ -269,13 +269,13 @@ LPO_MK_FILES := theory_hol.lpo.mk $(wildcard *.lpo.mk)
 endif
 
 lpo.mk: $(LPO_MK_FILES)
-	-find . -maxdepth 1 -name '*.lpo.mk' | xargs cat > $@
+	-find . -name '*.lpo.mk' | xargs cat > $@
 
 theory_hol.lpo.mk: theory_hol.lp
 	echo 'theory_hol.lpo:' > $@
 
 ifeq ($(SET_LP_FILES),1)
-LP_FILES := $(shell find . -maxdepth 1 -name '*.lp' -a ! -wholename ./$(MAPPING) -a ! -wholename ./$(RENAMING))
+LP_FILES := $(shell find . -name '*.lp' -a ! -wholename ./$(MAPPING) -a ! -wholename ./$(RENAMING))
 endif
 
 .PHONY: lpo
@@ -292,7 +292,7 @@ clean-lpo: rm-lpo
 
 .PHONY: rm-lpo
 rm-lpo:
-	-find . -maxdepth 1 -name '*.lpo' -delete
+	-find . -name '*.lpo' -delete
 
 #=============================================================================
 # v: generation of rocq files
@@ -321,7 +321,7 @@ clean-v: rm-v clean-vo
 
 .PHONY: rm-v
 rm-v:
-	-find . -maxdepth 1 -name '*.v' $(ROCQFILES:%=-a ! -wholename ./%) -delete
+	-find . -name '*.v' $(ROCQFILES:%=-a ! -wholename ./%) -delete
 
 .PHONY: opam
 opam: $(BASE_FILES:%=%.v) $(BASE)_opam.v
@@ -340,7 +340,7 @@ merge-spec-vfiles:
 	$(MAKE) rm-spec-vfiles
 
 ifeq ($(SET_V_FILES_TO_UPDATE),1)
-V_FILES_TO_UPDATE := $(shell find . -maxdepth 1 -a -name '*.v' -a ! -name '*_spec.v' -a ! -name '*_term_abbrevs*.v' -a ! -name $(BASE)_types.v -a ! -name $(BASE)_terms.v -a ! -name $(BASE)_axioms.v -a ! -name $(BASE)_type_abbrevs.v $(VOFILES:%.vo=-a ! -name %.v))
+V_FILES_TO_UPDATE := $(shell find . -name '*.v' -a ! -name '*_spec.v' -a ! -name '*_term_abbrevs*.v' -a ! -name $(BASE)_types.v -a ! -name $(BASE)_terms.v -a ! -name $(BASE)_axioms.v -a ! -name $(BASE)_type_abbrevs.v $(VOFILES:%.vo=-a ! -name %.v))
 endif
 
 .PHONY: update-vfiles
@@ -371,18 +371,18 @@ $(BASE)_spec.v:
 	@echo Require Import $(ROOT_PATH).theory_hol. >> $@.tmp
 	@echo Require Import $(ROOT_PATH).$(BASE)_types. >> $@.tmp
 	@echo Require Import $(ROOT_PATH).$(BASE)_terms. >> $@.tmp
-	@find . -maxdepth 1 -name '*_spec.v' -a ! -name $@ -a ! -name '*_part_*_spec.v' | xargs cat | sed -e '/^Require /d' -e 's/^Lemma /Axiom /' -e 's/(HOLT : HOLTheory) :/: forall HOLT : HOLTheory,/' -e '/^Proof\./d' >> $@.tmp
+	@find . -name '*_spec.v' -a ! -name $@ -a ! -name '*_part_*_spec.v' | xargs cat | sed -e '/^Require /d' -e 's/^Lemma /Axiom /' -e 's/(HOLT : HOLTheory) :/: forall HOLT : HOLTheory,/' -e '/^Proof\./d' >> $@.tmp
 	mv -f $@.tmp $@
 
 .PHONY: rm-spec-vfiles
 rm-spec-vfiles:
-	find . -maxdepth 1 -name '*_spec.v' -a ! -name '*_part_*_spec.v' -a ! -name $(BASE)_spec.v -delete
+	find . -name '*_spec.v' -a ! -name '*_part_*_spec.v' -a ! -name $(BASE)_spec.v -delete
 
 #=============================================================================
 # rm-empty-vfiles
 
 ifeq ($(SET_V_FILES),1)
-V_FILES := $(wildcard *.v)
+V_FILES := $(shell find . -name '*.v')
 endif
 
 .PHONY: rm-empty-vfiles
@@ -437,15 +437,15 @@ clean-vo: rm-vo rm-glob rm-aux rm-cache
 
 .PHONY: rm-vo
 rm-vo:
-	-find . -maxdepth 1 -name '*.vo*' -delete
+	-find . -name '*.vo*' -delete
 
 .PHONY: rm-glob
 rm-glob:
-	-find . -maxdepth 1 -name '*.glob' -delete
+	-find . -name '*.glob' -delete
 
 .PHONY: rm-aux
 rm-aux:
-	-find . -maxdepth 1 -name '.*.aux' -delete
+	-find . -name '.*.aux' -delete
 
 .PHONY: rm-cache
 rm-cache:
@@ -456,10 +456,10 @@ rm-cache:
 
 .PHONY: votodo
 votodo:
-	find . -maxdepth 1 -name '*.v' | sort > /tmp/vfiles
-	find . -maxdepth 1 -name '*.vo' | sed -e 's/\.vo$$/.v/' | sort > /tmp/vofiles
+	find . -name '*.v' | sort > /tmp/vfiles
+	find . -name '*.vo' | sed -e 's/\.vo$$/.v/' | sort > /tmp/vofiles
 	diff /tmp/vofiles /tmp/vfiles | sed -e '/^[^>]/d' -e 's/^> .\///' > votodo
-	@export v=`wc -l votodo | sed -e 's/ votodo//'`; export n=`find . -maxdepth 1 -name '*.v' | wc -l`; echo remains $$v/$$n=`expr $${v}00 / $$n`\% 
+	@export v=`wc -l votodo | sed -e 's/ votodo//'`; export n=`find . -name '*.v' | wc -l`; echo remains $$v/$$n=`expr $${v}00 / $$n`
 
 .PHONY: clean-votodo
 clean-votodo: votodo
@@ -500,7 +500,7 @@ clean-lean: rm-lean
 .PHONY: rm-lean
 rm-lean:
 	-rm -f $(ROOT_PATH).lean
-	if test -d $(ROOT_PATH); then find $(ROOT_PATH) -maxdepth 1 -name '*.lean' $(LEANFILES:%=-a ! -wholename $(ROOT_PATH)/%) -delete; fi
+	if test -d $(ROOT_PATH); then find $(ROOT_PATH) -name '*.lean' $(LEANFILES:%=-a ! -wholename $(ROOT_PATH)/%) -delete; fi
 
 .PHONY: param-lean
 param-lean: $(ROOT_PATH)/$(BASE)_param.lean
@@ -514,7 +514,7 @@ merge-spec-lfiles:
 	$(MAKE) rm-spec-lfiles
 
 ifeq ($(SET_L_FILES_TO_UPDATE),1)
-L_FILES_TO_UPDATE := $(shell find $(ROOT_PATH) -maxdepth 1 -a -name '*.lean' -a ! -name '*_spec.lean' -a ! -name '*_term_abbrevs*.lean' -a ! -name $(BASE)_types.lean -a ! -name $(BASE)_terms.lean -a ! -name $(BASE)_axioms.lean -a ! -name $(BASE)_type_abbrevs.lean)
+L_FILES_TO_UPDATE := $(shell find $(ROOT_PATH) -name '*.lean' -a ! -name '*_spec.lean' -a ! -name '*_term_abbrevs*.lean' -a ! -name $(BASE)_types.lean -a ! -name $(BASE)_terms.lean -a ! -name $(BASE)_axioms.lean -a ! -name $(BASE)_type_abbrevs.lean)
 endif
 
 .PHONY: update-lfiles
@@ -540,7 +540,7 @@ $(ROOT_PATH)/$(BASE)_spec.lean:
 	@echo open $(ROOT_PATH).$(BASE)_types >> $@.tmp
 	@echo open $(ROOT_PATH).$(BASE)_terms >> $@.tmp
 	@echo namespace $(ROOT_PATH).$(BASE)_spec >> $@.tmp
-	@find $(ROOT_PATH) -maxdepth 1 -name '*_spec.lean' -a ! -wholename $@ -a ! -name '*_part_*_spec.lean' | xargs cat | sed -e '/^import /d' -e 's/^nonrec theorem /axiom /' -e 's/ := .*//' -e '/^open /d' -e '/^namespace /d' -e '/^$$/d' >> $@.tmp
+	@find $(ROOT_PATH) -name '*_spec.lean' -a ! -wholename $@ -a ! -name '*_part_*_spec.lean' | xargs cat | sed -e '/^import /d' -e 's/^nonrec theorem /axiom /' -e 's/ := .*//' -e '/^open /d' -e '/^namespace /d' -e '/^$$/d' >> $@.tmp
 	mv -f $@.tmp $@
 
 .PHONY: opam-lean-attr
@@ -550,7 +550,7 @@ opam-lean-attr:
 
 .PHONY: rm-spec-lfiles
 rm-spec-lfiles:
-	find $(ROOT_PATH) -maxdepth 1 -name '*_spec.lean' -a ! -name '*_part_*_spec.lean' -a ! -name $(BASE)_spec.lean -delete
+	find $(ROOT_PATH) -name '*_spec.lean' -a ! -name '*_part_*_spec.lean' -a ! -name $(BASE)_spec.lean -delete
 
 #=============================================================================
 # rm-empty-lfiles
