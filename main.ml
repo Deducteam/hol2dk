@@ -143,9 +143,10 @@ hol2dk param $base.(dk|lp)
   generate ${base}_param.(dk|lp) with all the types, constants, axioms and
   theorem statements
 
-hol2dk files [$path/]$base.(dk|lp)
-  for each HOL-Light file required by $HOLLIGHT_DIR/$path/$base.ml, generate
-  a (dk|lp) file with the statements of the theorems proved in that file
+hol2dk files $base $file.(dk|lp)
+  for each HOL-Light file required by $HOLLIGHT_DIR/$file.ml, generate a
+  (dk|lp) file with the statements of the theorems proved in that file
+  as axioms
 
 hol2dk env
   print the values of $HOL2DK_DIR and $HOLLIGHT_DIR
@@ -978,10 +979,9 @@ and command = function
   (* Called in Makefile to generate, for each file g.ml required by
      f.ml, a file g.lp with a declaration "symbol thm_name : type" for
      each named theorem in g.ml. *)
-  | ["files";f] ->
+  | ["files";b;f] ->
      let dk = is_dk f in
      let f = Filename.chop_extension f in
-     let b = Filename.basename f in
      read_sig b;
      let map_thid_name = read_val (b^".thm") in
      read_pos b;
