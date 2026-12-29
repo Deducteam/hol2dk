@@ -362,12 +362,6 @@ let export n deps = export_iter n (fun f -> List.iter f deps);;
 (* Translation of term abbreviations. *)
 (****************************************************************************)
 
-(* map recording the number of type variables of each symbol *)
-let tvs_map = ref MapStr.empty;;
-let raw_update_tvs_map n k = tvs_map := MapStr.add n k !tvs_map;;
-let update_tvs_map n tvs =
-  if tvs <> [] then raw_update_tvs_map n (List.length tvs)
-
 let print_let oc (t,t',_,_) =
   string oc "\n  let "; raw_term oc t'; string oc " ≔ "; raw_term oc t;
   string oc " in"
@@ -378,7 +372,6 @@ let decl_term_abbrev oc t (k,ntvs,bs) =
   string oc "symbol "; string oc n;
   if ntvs > 0 then
     begin
-      raw_update_tvs_map n ntvs;
       string oc " (a0";
       for i=1 to ntvs-1 do string oc " a"; int oc i done;
       string oc " : Set)"
@@ -411,12 +404,6 @@ let decl_subterm_abbrevs =
   and cmp (_,_,_,k1) (_,_,_,k2) = k1 - k2 in
   fun oc ->
   let abbrev (t,t',_,_) =
-    let n, tvs =
-      match t' with
-      | Var(n,b) | Const(n,b) -> n, tyvars b
-      | _ -> assert false
-    in
-    update_tvs_map n tvs;
     string oc "symbol "; raw_term oc t'; string oc " ≔ "; raw_term oc t;
     string oc ";\n"
   in
@@ -604,14 +591,12 @@ let definition_of n =
 let decl_sym with_proof oc (hollight_name,b) =
   let n = lp_name hollight_name in
   let tvsb = tyvars b in
-  update_tvs_map n tvsb;
   match definition_of hollight_name with
   | None ->
      string oc "symbol "; string oc n; typ_vars oc tvsb;
      string oc " : El "; raw_typ oc b; string oc ";\n"
   | Some (t,r) ->
      let tvst = type_vars_in_term t in
-     update_tvs_map (n^"_def") tvst;
      let rmap = renaming_map tvst [] in
      match hollight_name with
      |"@"|"\\/"|"/\\"|"==>"|"!"|"?"|"?!"|"~"|"F"|"T" ->
@@ -643,7 +628,6 @@ let decl_axioms oc ths =
     let xs = frees t in
     let rmap = renaming_map tvs xs in
     let n = "axiom_"^string_of_int i in
-    update_tvs_map n tvs;
     string oc "symbol "; string oc n; typ_vars oc tvs;
     list (unabbrev_decl_param rmap) oc xs; string oc " : Prf ";
     unabbrev_term rmap oc t; string oc ";\n"
@@ -680,7 +664,6 @@ let decl_theorem oc k p d =
   | DefThmIdProof ->
     let n = "lem"^string_of_int k in
     let tvs = type_vars_in_thm thm in
-    update_tvs_map n tvs;
     let extras = extra_type_vars_in_proof_content proof_at pc in
     let rmap = renaming_map (extras @ tvs) xs in
     let term = term rmap in
@@ -693,7 +676,6 @@ let decl_theorem oc k p d =
   | DeclThmId abbrev ->
     let n = "lem"^string_of_int k in
     let tvs = type_vars_in_thm thm in
-    update_tvs_map n tvs;
     let rmap = renaming_map tvs xs in
     let term = if abbrev then term rmap else unabbrev_term rmap in
     string oc "symbol "; string oc n; typ_vars oc tvs;
@@ -701,7 +683,6 @@ let decl_theorem oc k p d =
     string oc " : Prf "; term oc t; string oc ";\n"
   | DefThmNameAsThmId n ->
     let tvs = type_vars_in_thm thm in
-    update_tvs_map n tvs;
     let rmap = renaming_map tvs xs in
     let term = unabbrev_term rmap in
     string oc "opaque symbol "; string oc n; string oc " : ";
@@ -716,7 +697,6 @@ let decl_theorem oc k p d =
     string oc " ≔ @lem"; int oc k; string oc ";\n"
   | DeclThmName n ->
     let tvs = type_vars_in_thm thm in
-    update_tvs_map n tvs;
     let rmap = renaming_map tvs xs in
     let term = unabbrev_term rmap in
     string oc "symbol "; string oc n;
