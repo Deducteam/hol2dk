@@ -565,7 +565,7 @@ rm-empty-lfiles: $(L_FILES:%=%.rm)
 
 %.lean.rm: %.lean
 	@echo remove empty deps in $<
-	@sed -i -e "/^\(import\|open\) $(ROOT_PATH)\.theory_hol$$/d" -e "/^\(import\|open\) $(ROOT_PATH)\.$(BASE)_types$$/d" -e "/^\(import\|open\) $(ROOT_PATH)\.$(BASE)_axioms$$/d" $<
+	@sed -i -e "/^\(import\|open\) $(ROOT_PATH)\.\(theory_hol\|$(BASE)_types\|$(BASE)_terms\|$(BASE)_axioms\)$$/d" $<
 
 #=============================================================================
 # olean: check lean files
