@@ -136,7 +136,7 @@ echo hol2dk config $* >> CONFIG
 chmod a+x CONFIG
 
 echo create BASE ...
-echo `basename $hollight_file .ml` > BASE
+basename $hollight_file .ml > BASE
 
 echo create ROOT_PATH ...
 echo $root_path > ROOT_PATH

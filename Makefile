@@ -106,7 +106,7 @@ rm-thp:
 # lp: generate lp files
 
 .PHONY: lp
-lp: $(BASE_FILES:%=%.lp) $(BIG_FILES:%=%.max)
+lp: $(BASE_FILES:%=%.lp) $(BASE)_param.lp $(BIG_FILES:%=%.max)
 	$(MAKE) SET_IDX_FILES=1 SET_STI_FILES=1 lp-proofs
 	$(MAKE) SET_MIN_FILES=1 lp-abbrevs
 	$(MAKE) $(BASE)_type_abbrevs.lp
@@ -115,11 +115,29 @@ lp: $(BASE_FILES:%=%.lp) $(BIG_FILES:%=%.max)
 $(BASE_FILES:%=%.lp) &:
 	$(HOL2DK) sig $(BASE).lp
 
+.PHONY: sig
+sig: $(BASE_FILES:%=%.lp)
+
+.PHONY: clean-sig
+clean-sig:
+	-rm -f $(BASE_FILES:%=%.lp) 2> /dev/null
+
 $(BASE)_opam.lp:
 	$(HOL2DK) opam $(BASE).lp
 
+.PHONY: clean-opam
+clean-opam:
+	-rm -f $(BASE)_opam.lp 2> /dev/null
+
 $(BASE)_param.lp:
 	$(HOL2DK) param $(BASE).lp
+
+.PHONY: param
+param: $(BASE)_param.lp
+
+.PHONY: clean-param
+clean-param:
+	-rm -f $(BASE)_param.lp 2> /dev/null
 
 #=============================================================================
 # max files (for big files only)
@@ -210,7 +228,7 @@ lpsize:
 # clean-lp
 
 .PHONY: clean-lp
-clean-lp: rm-lp rm-lpo-mk rm-mk rm-min rm-max rm-idx rm-brv rm-brp rm-typ rm-sed rm-lpo rm-siz rm-rename-abbrevs clean-lpo clean-v clean-lean
+clean-lp: rm-lp rm-lpo-mk rm-mk rm-min rm-max rm-idx rm-brv rm-brp rm-typ rm-sed rm-lpo rm-siz rm-rename-abbrevs clean-lpo clean-v clean-lean clean-sig clean-param
 	-rm -f lpo.mk
 
 .PHONY: rm-lp
@@ -325,9 +343,6 @@ rm-v:
 
 .PHONY: opam
 opam: $(BASE_FILES:%=%.v) $(BASE)_opam.v
-
-.PHONY: param-rocq
-param-rocq: $(BASE)_param.v
 
 #=============================================================================
 # merge-spec-vfiles
@@ -501,9 +516,6 @@ clean-lean: rm-lean
 rm-lean:
 	-rm -f $(ROOT_PATH).lean
 	if test -d $(ROOT_PATH); then find $(ROOT_PATH) -name '*.lean' $(LEANFILES:%=-a ! -wholename $(ROOT_PATH)/%) -delete; fi
-
-.PHONY: param-lean
-param-lean: $(ROOT_PATH)/$(BASE)_param.lean
 
 #=============================================================================
 # merge-spec-lfiles
