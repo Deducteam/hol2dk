@@ -330,13 +330,14 @@ let root_path = ref "HOLLight";;
 
 let require oc n = out oc "require private open %s.%s;\n" !root_path n;;
 
-(* [create_file_with_deps tmp n iter_deps gen] creates a file
+(* [create_file_with_deps ~req_hol tmp n iter_deps gen] creates a file
    [tmp^".lp"], which will be renamed or included in [n^".lp"] in the
    end, and writes in it require commands following the dependency
    iterator [iter_deps], followed by [gen]. It also creates the file
-   [n^".lpo.mk"] to record the dependencies of [n^".lpo"]. *)
-let create_file_with_deps (tmp:string) (n:string)
-      (iter_deps:(string->unit)->unit) (gen:out_channel->unit) =
+   [n^".lpo.mk"] to record the dependencies of [n^".lpo"]. The
+   file "theory_hol" is required only if [req_hol] is true (default). *)
+let create_file_with_deps ?(req_hol:bool=true) (tmp:string) (n:string)
+      (iter_deps:(string->unit)->unit) (gen:out_channel->unit): unit =
   let oc_lp = log_open_out (tmp^".lp")
   and oc_mk = log_open_out (n^".lpo.mk") in
   out oc_mk "%s.lpo:" n;
@@ -344,7 +345,7 @@ let create_file_with_deps (tmp:string) (n:string)
     require oc_lp dep;
     out oc_mk " %s.lpo" dep;
   in
-  handle "theory_hol";
+  if req_hol then handle "theory_hol";
   iter_deps handle;
   out oc_mk "\n";
   close_out oc_mk;
@@ -354,9 +355,15 @@ let create_file_with_deps (tmp:string) (n:string)
 
 let spec f n = f (n^"_spec");;
 
-let export_iter n = create_file_with_deps n n;;
+let export_iter ?(req_hol:bool=true) (n:string)
+      (iter_deps:(string->unit)->unit) (gen:out_channel->unit): unit =
+  create_file_with_deps ~req_hol n n iter_deps gen
+;;
 
-let export n deps = export_iter n (fun f -> List.iter f deps);;
+let export ?(req_hol:bool=true) (n:string) (deps:string list)
+      (gen:out_channel->unit): unit =
+  export_iter ~req_hol n (fun f -> List.iter f deps) gen
+;;
 
 (****************************************************************************)
 (* Translation of term abbreviations. *)
@@ -1155,24 +1162,21 @@ let export_theorems f b map_thid_name cond =
 ;;
 
 (* Called in Makefile by the command "param". Generate b_param.lp
-   with, for a type declaration for each type, axiom and named theorem. *)
+   with, for a type declaration for each type, constant and axiom. *)
 let export_param =
   let re_opaque = Str.regexp "^opaque "
   and re_def = Str.regexp "[ \t\n]*≔[^;]*" in
-  fun b map_thid_name ->
-  let oc = log_open_out (b^"_param.lp") in
-  string oc (Str.global_replace re_opaque ""
-               (Str.global_replace re_def ""
-                  (string_of_file "theory_hol.lp")));
-  string oc "\n/* type constructors */\n";
-  list decl_typ oc (types_notin_theory_hol());
-  string oc "\n/* constants */\n";
-  list (decl_sym false) oc (constants_notin_theory_hol());
-  string oc "\n/* axioms */\n";
-  decl_axioms oc !the_axioms;
-  string oc "\n/* theorems */\n";
-  out_map_thid_name map_thid_name (fun _ _ -> true) false oc;
-  close_out oc
+  fun b -> export ~req_hol:false (b^"_param.lp") []
+    (fun oc ->
+       string oc (Str.global_replace re_opaque ""
+                    (Str.global_replace re_def ""
+                       (string_of_file "theory_hol.lp")));
+       string oc "\n/* type constructors */\n";
+       list decl_typ oc (types_notin_theory_hol());
+       string oc "\n/* constants */\n";
+       list (decl_sym false) oc (constants_notin_theory_hol());
+       string oc "\n/* axioms */\n";
+       decl_axioms oc !the_axioms)
 ;;
 
 (* Called in b.mk by the command "part" to create b_part_k and the

@@ -769,23 +769,20 @@ let export_proofs_part b k x y =
 
 (* [theory oc] outputs on [oc] all types, constants and axioms used in
    proofs. *)
-let theory oc =
-  string oc (string_of_file "theory_hol.dk");
-  string oc "\n(; type constructors ;)\n";
-  list decl_typ oc (types());
-  string oc "\n(; constants ;)\n";
-  list decl_sym oc (constants());
-  string oc "\n(; axioms ;)\n";
-  decl_axioms oc !the_axioms
+let theory =
+  let re_def = Str.regexp "[ \t\n]*:=[^.]*" in
+  fun oc ->
+    string oc (Str.global_replace re_def "" (string_of_file "theory_hol.dk"));
+    string oc (string_of_file "theory_hol.dk");
+    string oc "\n(; type constructors ;)\n";
+    list decl_typ oc (types_notin_theory_hol());
+    string oc "\n(; constants ;)\n";
+    list decl_sym oc (constants_notin_theory_hol());
+    string oc "\n(; axioms ;)\n";
+    decl_axioms oc !the_axioms
 ;;
 
-let export_param b map_thid_name =
-  export (b^"_param")
-    (fun oc ->
-       theory oc;
-       string oc "\n(; theorems ;)\n";
-       out_map_thid_name map_thid_name (fun _ _ -> true) false oc)
-;;
+let export_param b = export (b^"_param") theory;;
 
 (* [export_to_dk_file_no_abbrev f r] creates a file of name [f.dk] and
    outputs to this file the proofs in range [r]. *)

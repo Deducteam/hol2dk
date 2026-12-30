@@ -326,7 +326,7 @@ vfiles: $(LP_FILES:%.lp=%.v)
 
 $(BASE)_param.v: $(BASE)_param.lp
 	@echo lambdapi export -o stt_rocq $<
-	@lambdapi export -o stt_rocq $(EXPORT_OPTIONS) $< | sed -e 's/^\(Require Import .*\)/\1\nSet Primitive Projections.\nRecord HOLTheory := {/' -e '/^Axiom thm_.*/d' -e 's/^Axiom \(.*\)\./  \1;/' > $@
+	@lambdapi export -o stt_rocq $(EXPORT_OPTIONS) $< | sed -e 's/^\(Require Import .*\)/\1\nSet Primitive Projections.\nRecord HOLTheory := {/' -e 's/^Axiom \(.*\)\./  \1;/' > $@
 	@echo '}.' >> $@
 
 %.v: %.lp
