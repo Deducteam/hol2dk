@@ -1166,7 +1166,7 @@ let export_theorems f b map_thid_name cond =
 let export_param =
   let re_opaque = Str.regexp "^opaque "
   and re_def = Str.regexp "[ \t\n]*≔[^;]*" in
-  fun b -> export ~req_hol:false (b^"_param.lp") []
+  fun b -> export ~req_hol:false (b^"_param") []
     (fun oc ->
        string oc (Str.global_replace re_opaque ""
                     (Str.global_replace re_def ""
