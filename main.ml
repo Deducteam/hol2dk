@@ -965,13 +965,9 @@ and command = function
      let dk = is_dk f in
      let b = Filename.chop_extension f in
      read_sig b;
-     let map_thid_name = read_val (b^".thm") in
      read_pos b;
      init_proof_reading b;
-     begin
-       if dk then Xdk.export_param b map_thid_name
-       else Xlp.export_param b map_thid_name
-     end;
+     if dk then Xdk.export_param b else Xlp.export_param b;
      close_in !Xproof.ic_prf
 
   | "param"::_ -> wrong_nb_args()
